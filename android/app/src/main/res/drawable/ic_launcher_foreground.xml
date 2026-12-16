@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Earth Serenity Leaf / Horizon Wave (Mint #B3D6D0) -->
+    <path
+        android:fillColor="#FFB3D6D0"
+        android:pathData="M29,67 C38,61 48,61 55,66 C63,71 72,70 79,63 C75,74 64,81 52,81 C40,81 32,75 29,67 Z" />
+    <!-- Crescent Moon (Lavender #9CAFFF & Warm Cream #F1E9DD) -->
+    <path
+        android:fillColor="#FFF1E9DD"
+        android:pathData="M58,28 C46,29 37,39 37,51 C37,63 47,73 59,73 C66,73 72,70 76,65 C73,66 70,67 66,67 C55,67 47,58 47,48 C47,39 52,32 58,28 Z" />
+    <!-- Gentle Twinkling Stars -->
+    <path
+        android:fillColor="#FF9CAFFF"
+        android:pathData="M71,33 L72.5,37.5 L77,39 L72.5,40.5 L71,45 L69.5,40.5 L65,39 L69.5,37.5 Z" />
+    <path
+        android:fillColor="#FFB3D6D0"
+        android:pathData="M62,46m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+</vector>

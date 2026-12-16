@@ -1,24 +1,30 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
+import '../services/app_controller.dart';
 import '../theme/app_theme.dart';
 
-/// Latar langit malam berbintang dengan siluet perbukitan bumi.
+/// Latar atmosferik "Nocturne Serenity": Midnight canvas dengan pendar cahaya
+/// Lavender & Mint bioluminescent yang menenangkan saraf optik.
 class NightSkyBackground extends StatelessWidget {
   final Widget child;
   final bool showHills;
-  const NightSkyBackground(
-      {super.key, required this.child, this.showHills = true});
+  const NightSkyBackground({
+    super.key,
+    required this.child,
+    this.showHills = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
         Positioned.fill(
-          child: CustomPaint(painter: _SkyPainter(showHills: showHills)),
+          child: CustomPaint(painter: _NocturnePainter(showHills: showHills)),
         ),
         child,
       ],
@@ -26,9 +32,9 @@ class NightSkyBackground extends StatelessWidget {
   }
 }
 
-class _SkyPainter extends CustomPainter {
+class _NocturnePainter extends CustomPainter {
   final bool showHills;
-  _SkyPainter({required this.showHills});
+  _NocturnePainter({required this.showHills});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -39,25 +45,55 @@ class _SkyPainter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF070F1C), NbColors.night, Color(0xFF13283A)],
+          colors: [
+            NbColors.surfaceLowest,
+            NbColors.surface,
+            Color(0xFF0E1832),
+          ],
         ).createShader(rect),
     );
-    final rnd = math.Random(7);
-    final star = Paint()..color = Colors.white;
-    for (var i = 0; i < 70; i++) {
+
+    // Ambient Lavender Glow (atas tengah)
+    final lavCenter = Offset(size.width * 0.45, size.height * 0.14);
+    canvas.drawCircle(
+      lavCenter,
+      size.width * 0.65,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            NbColors.primary.withValues(alpha: 0.14),
+            NbColors.softPurple.withValues(alpha: 0.05),
+            Colors.transparent,
+          ],
+        ).createShader(
+            Rect.fromCircle(center: lavCenter, radius: size.width * 0.65)),
+    );
+
+    // Ambient Mint Glow (tengah kanan)
+    final mintCenter = Offset(size.width * 0.88, size.height * 0.46);
+    canvas.drawCircle(
+      mintCenter,
+      size.width * 0.52,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            NbColors.tertiary.withValues(alpha: 0.10),
+            Colors.transparent,
+          ],
+        ).createShader(
+            Rect.fromCircle(center: mintCenter, radius: size.width * 0.52)),
+    );
+
+    // Bintang mikro yang sangat halus
+    final rnd = math.Random(13);
+    final star = Paint();
+    for (var i = 0; i < 38; i++) {
       final dx = rnd.nextDouble() * size.width;
-      final dy = rnd.nextDouble() * size.height * 0.6;
-      star.color = Colors.white.withValues(alpha: 0.15 + rnd.nextDouble() * 0.5);
-      canvas.drawCircle(Offset(dx, dy), rnd.nextDouble() * 1.3 + 0.3, star);
+      final dy = rnd.nextDouble() * size.height * 0.48;
+      star.color =
+          NbColors.onSurface.withValues(alpha: 0.08 + rnd.nextDouble() * 0.22);
+      canvas.drawCircle(Offset(dx, dy), rnd.nextDouble() * 1.1 + 0.3, star);
     }
-    // Bulan
-    final moonC = Offset(size.width * 0.82, size.height * 0.08);
-    canvas.drawCircle(moonC, 46,
-        Paint()..color = NbColors.moon.withValues(alpha: 0.06));
-    canvas.drawCircle(moonC, 30,
-        Paint()..color = NbColors.moon.withValues(alpha: 0.10));
-    canvas.drawCircle(moonC, 16, Paint()..color = NbColors.moon.withValues(alpha: 0.85));
-    canvas.drawCircle(moonC.translate(6, -4), 14, Paint()..color = const Color(0xFF070F1C));
 
     if (!showHills) return;
     void hill(double baseY, double amp, Color c, double phase) {
@@ -74,20 +110,231 @@ class _SkyPainter extends CustomPainter {
       canvas.drawPath(p, Paint()..color = c);
     }
 
-    hill(size.height * 0.86, 18, const Color(0xFF16323A), 0.6);
-    hill(size.height * 0.92, 14, const Color(0xFF1B3D3A), 2.1);
+    hill(size.height * 0.88, 14, const Color(0xFF111C38), 0.7);
+    hill(size.height * 0.93, 10, const Color(0xFF152242), 2.2);
   }
 
   @override
-  bool shouldRepaint(covariant _SkyPainter old) => old.showHills != showHills;
+  bool shouldRepaint(covariant _NocturnePainter old) =>
+      old.showHills != showHills;
 }
 
-/// Cincin skor tidur.
+/// Kartu Kaca (Frosted Glass Container) sesuai DESIGN.md Level 1 / Level 2.
+class GlassCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final Color? backgroundColor;
+  final Color? borderColor;
+  final double borderRadius;
+  final bool elevatedGlow;
+
+  const GlassCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.onTap,
+    this.backgroundColor,
+    this.borderColor,
+    this.borderRadius = 22,
+    this.elevatedGlow = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = backgroundColor ??
+        (elevatedGlow
+            ? NbColors.glassElevated
+            : NbColors.surfaceContainer.withValues(alpha: 0.72));
+    final border = borderColor ?? NbColors.glassBorder;
+    final box = Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: Border.all(color: border, width: 1),
+        boxShadow: elevatedGlow
+            ? [
+                BoxShadow(
+                  color: NbColors.primary.withValues(alpha: 0.14),
+                  blurRadius: 28,
+                  offset: const Offset(0, 10),
+                )
+              ]
+            : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: onTap != null
+            ? InkWell(
+                borderRadius: BorderRadius.circular(borderRadius),
+                onTap: onTap,
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
+      ),
+    );
+    return box;
+  }
+}
+
+/// Top Header Bar Ninabumi (Logo Bulan & Bumi, Subjudul, Badge Streak 🔥, Avatar).
+class NinabumiTopBar extends StatelessWidget {
+  final String sectionTitle;
+  final VoidCallback? onAvatarTap;
+  final Widget? trailingAction;
+
+  const NinabumiTopBar({
+    super.key,
+    required this.sectionTitle,
+    this.onAvatarTap,
+    this.trailingAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppController.instance;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) {
+        final initials = c.profile.name.trim().isEmpty
+            ? 'NB'
+            : c.profile.name
+                .trim()
+                .split(RegExp(r'\s+'))
+                .take(2)
+                .map((s) => s[0].toUpperCase())
+                .join();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+          child: Row(
+            children: [
+              // Brand Logo Ninabumi
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [NbColors.primary, NbColors.tertiary],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: NbColors.primary.withValues(alpha: 0.25),
+                      blurRadius: 12,
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.nights_stay_rounded,
+                  size: 20,
+                  color: NbColors.onPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ninabumi',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: NbColors.onSurface,
+                        height: 1.1,
+                      ),
+                    ),
+                    Text(
+                      sectionTitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: NbColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailingAction != null) ...[
+                trailingAction!,
+                const SizedBox(width: 8),
+              ],
+              // Streak Pill 🔥
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: NbColors.secondaryContainer.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: NbColors.glassBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('🔥', style: TextStyle(fontSize: 13)),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${c.profile.currentStreak} Hari',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: NbColors.warmCream,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Avatar
+              InkWell(
+                onTap: onAvatarTap,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  width: 35,
+                  height: 35,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: NbColors.surfaceHighest,
+                    border: Border.all(
+                      color: NbColors.primary.withValues(alpha: 0.45),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      initials,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NbColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Cincin Skor Tidur dengan gradien Lavender -> Soft Purple -> Mint sesuai DESIGN.md.
 class ScoreRing extends StatelessWidget {
   final int score;
   final double size;
   final String? label;
-  const ScoreRing({super.key, required this.score, this.size = 150, this.label});
+  final String subtitle;
+
+  const ScoreRing({
+    super.key,
+    required this.score,
+    this.size = 132,
+    this.label,
+    this.subtitle = 'dari 100',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -96,20 +343,32 @@ class ScoreRing extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _RingPainter(score / 100, color),
+        painter: _GradientRingPainter(score / 100),
         child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('$score',
-                  key: const Key('score_value'),
+              Text(
+                '$score',
+                key: const Key('score_value'),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: size * 0.31,
+                  fontWeight: FontWeight.w800,
+                  color: NbColors.onSurface,
+                  height: 1.05,
+                  letterSpacing: -1,
+                ),
+              ),
+              if (size >= 72)
+                Text(
+                  label ?? subtitle,
                   style: TextStyle(
-                      fontSize: size * 0.28,
-                      fontWeight: FontWeight.w700,
-                      color: NbColors.text)),
-              if (label != null)
-                Text(label!,
-                    style: TextStyle(fontSize: size * 0.09, color: color)),
+                    fontSize: math.max(9.5, size * 0.085),
+                    color: label != null ? color : NbColors.onSurfaceVariant,
+                    fontWeight:
+                        label != null ? FontWeight.w600 : FontWeight.w500,
+                  ),
+                ),
             ],
           ),
         ),
@@ -118,47 +377,72 @@ class ScoreRing extends StatelessWidget {
   }
 }
 
-class _RingPainter extends CustomPainter {
+class _GradientRingPainter extends CustomPainter {
   final double value;
-  final Color color;
-  _RingPainter(this.value, this.color);
+  _GradientRingPainter(this.value);
 
   @override
   void paint(Canvas canvas, Size size) {
-    final stroke = size.width * 0.08;
-    final rect = Rect.fromLTWH(stroke / 2, stroke / 2, size.width - stroke,
-        size.height - stroke);
+    final stroke = math.max(4.5, size.width * 0.085);
+    final rect = Rect.fromLTWH(
+      stroke / 2,
+      stroke / 2,
+      size.width - stroke,
+      size.height - stroke,
+    );
     canvas.drawArc(
-        rect,
-        0,
-        math.pi * 2,
-        false,
-        Paint()
-          ..color = Colors.white10
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = stroke);
+      rect,
+      0,
+      math.pi * 2,
+      false,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.07)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke,
+    );
+    final sweep = math.pi * 2 * value.clamp(0.0, 1.0);
+    if (sweep <= 0) return;
+
+    final shader = const SweepGradient(
+      startAngle: -math.pi / 2,
+      endAngle: math.pi * 1.5,
+      colors: [
+        NbColors.primary,
+        NbColors.softPurple,
+        NbColors.tertiary,
+        NbColors.primary,
+      ],
+    ).createShader(rect);
+
     canvas.drawArc(
-        rect,
-        -math.pi / 2,
-        math.pi * 2 * value.clamp(0, 1),
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeWidth = stroke);
+      rect,
+      -math.pi / 2,
+      sweep,
+      false,
+      Paint()
+        ..shader = shader
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = stroke,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _RingPainter old) =>
-      old.value != value || old.color != color;
+  bool shouldRepaint(covariant _GradientRingPainter old) => old.value != value;
 }
 
-/// Hipnogram: grafik tahapan tidur sepanjang malam.
+/// Hipnogram tahapan tidur sepanjang malam.
 class Hypnogram extends StatelessWidget {
   final SleepReport report;
   final double height;
-  const Hypnogram({super.key, required this.report, this.height = 160});
+  const Hypnogram({super.key, required this.report, this.height = 156});
+
+  static const _order = [
+    SleepStage.awake,
+    SleepStage.rem,
+    SleepStage.light,
+    SleepStage.deep,
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -173,12 +457,16 @@ class Hypnogram extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: _order
-                    .map((s) => Text(s.label,
-                        style: const TextStyle(
-                            fontSize: 10, color: NbColors.textDim)))
+                    .map((s) => Text(
+                          s.label,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: NbColors.onSurfaceVariant,
+                          ),
+                        ))
                     .toList(),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: CustomPaint(
                   painter: _HypnoPainter(report),
@@ -194,28 +482,18 @@ class Hypnogram extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(_hm(report.start),
-                  style:
-                      const TextStyle(fontSize: 11, color: NbColors.textDim)),
-              Text(_hm(report.end),
-                  style:
-                      const TextStyle(fontSize: 11, color: NbColors.textDim)),
+              Text(hhmm(report.start),
+                  style: const TextStyle(
+                      fontSize: 11, color: NbColors.onSurfaceVariant)),
+              Text(hhmm(report.end),
+                  style: const TextStyle(
+                      fontSize: 11, color: NbColors.onSurfaceVariant)),
             ],
           ),
         ),
       ],
     );
   }
-
-  static const _order = [
-    SleepStage.awake,
-    SleepStage.rem,
-    SleepStage.light,
-    SleepStage.deep
-  ];
-
-  static String _hm(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 }
 
 class _HypnoPainter extends CustomPainter {
@@ -227,15 +505,28 @@ class _HypnoPainter extends CustomPainter {
     final total = report.stages.length;
     if (total == 0) return;
     final rowH = size.height / 4;
+    // Garis bantu horizontal tipis
+    final guidePaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.05)
+      ..strokeWidth = 1;
+    for (var r = 0; r < 4; r++) {
+      final y = r * rowH + rowH * 0.5;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), guidePaint);
+    }
+
     int row(SleepStage s) => Hypnogram._order.indexOf(s);
     for (final seg in report.segments) {
       final x0 = seg.startMinute / total * size.width;
       final x1 = seg.endMinute / total * size.width;
       final r = row(seg.stage);
       final rect = RRect.fromRectAndRadius(
-        Rect.fromLTRB(x0, r * rowH + rowH * 0.2, math.max(x1, x0 + 1),
-            r * rowH + rowH * 0.8),
-        const Radius.circular(3),
+        Rect.fromLTRB(
+          x0,
+          r * rowH + rowH * 0.2,
+          math.max(x1, x0 + 1.5),
+          r * rowH + rowH * 0.8,
+        ),
+        const Radius.circular(4),
       );
       canvas.drawRRect(rect, Paint()..color = NbColors.stage(seg.stage));
     }
@@ -245,13 +536,15 @@ class _HypnoPainter extends CustomPainter {
   bool shouldRepaint(covariant _HypnoPainter old) => old.report != report;
 }
 
-/// Kartu metrik kecil.
+/// Kartu metrik ringkas.
 class MetricTile extends StatelessWidget {
   final String title;
   final String value;
   final IconData icon;
   final Color? color;
   final String? valueKey;
+  final String? subtitle;
+
   const MetricTile({
     super.key,
     required this.title,
@@ -259,30 +552,94 @@ class MetricTile extends StatelessWidget {
     required this.icon,
     this.color,
     this.valueKey,
+    this.subtitle,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = color ?? NbColors.primary;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: NbColors.surfaceContainer.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: NbColors.glassBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: NbColors.onSurfaceVariant,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Icon(icon, size: 16, color: accent),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            key: valueKey == null ? null : Key(valueKey!),
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+              color: NbColors.onSurface,
+            ),
+          ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              subtitle!,
+              style: TextStyle(fontSize: 11, color: accent),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Disclaimer Wellness & Non-Medis sesuai PRD Bagian 20 & Persyaratan Play Store.
+class MedicalDisclaimerBanner extends StatelessWidget {
+  const MedicalDisclaimerBanner({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: NbColors.card,
-        borderRadius: BorderRadius.circular(18),
+        color: NbColors.surfaceLow.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: NbColors.glassBorder),
       ),
-      child: Column(
+      child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: color ?? NbColors.forest),
-          const SizedBox(height: 8),
-          Text(value,
-              key: valueKey == null ? null : Key(valueKey!),
-              style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: NbColors.text)),
-          const SizedBox(height: 2),
-          Text(title,
-              style: const TextStyle(fontSize: 12, color: NbColors.textDim)),
+          Icon(
+            Icons.verified_user_outlined,
+            size: 16,
+            color: NbColors.onSurfaceVariant,
+          ),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Catatan Kepatuhan: Ninabumi adalah pendamping kebugaran & istirahat harian, bukan alat medis diagnostik. Skor dan insight bersifat indikator kebiasaan gaya hidup sehat.',
+              style: TextStyle(
+                fontSize: 11,
+                color: NbColors.onSurfaceVariant,
+                height: 1.4,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -296,14 +653,27 @@ String formatDuration(int minutes) {
   return '${h}j ${m}m';
 }
 
+String formatDurationLong(int minutes) {
+  final h = minutes ~/ 60;
+  final m = minutes % 60;
+  if (h == 0) return '$m Menit';
+  return '$h Jam ${m.toString().padLeft(2, '0')} Menit';
+}
+
 String hhmm(DateTime t) =>
     '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
+String hhmmFromParts(int h, int m) =>
+    '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+
 const _hari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+const _hariPendek = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 const _bulan = [
   'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
 ];
+
+String shortDayName(int weekday) => _hariPendek[(weekday - 1) % 7];
 
 String formatDate(DateTime t) =>
     '${_hari[t.weekday - 1]}, ${t.day} ${_bulan[t.month - 1]} ${t.year}';

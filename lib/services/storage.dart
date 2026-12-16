@@ -5,12 +5,21 @@ import 'package:path_provider/path_provider.dart';
 
 import '../models/sleep_models.dart';
 
-/// Penyimpanan berbasis file JSON. Dipakai bersama oleh isolate UI dan
-/// isolate foreground service, sehingga data selalu dibaca langsung dari
-/// disk (tanpa cache) agar konsisten antar-isolate.
+/// Penyimpanan berbasis file JSON atomik. Dipakai bersama oleh isolate UI dan
+/// isolate foreground service, sehingga data selalu dibaca langsung dari disk.
 class Storage {
   Storage._();
   static Directory? _root;
+
+  /// Mengatur direktori penyimpanan khusus untuk pengujian terisolasi (Mobile Testing).
+  static void overrideRootForTesting(Directory? testDir) {
+    if (testDir != null) {
+      if (!testDir.existsSync()) testDir.createSync(recursive: true);
+      final samples = Directory('${testDir.path}/samples');
+      if (!samples.existsSync()) samples.createSync(recursive: true);
+    }
+    _root = testDir;
+  }
 
   static Future<Directory> root() async {
     if (_root != null) return _root!;
@@ -38,14 +47,33 @@ class Storage {
     }
   }
 
-  /// Tulis atomik (tulis ke .tmp lalu rename) agar tidak korup bila
-  /// proses dimatikan sistem di tengah penulisan.
   static Future<void> _writeJson(String name, Object? data) async {
     final f = await _file(name);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode(data), flush: true);
     await tmp.rename(f.path);
   }
+
+  // ---------------- Profil Pengguna & Gamifikasi ----------------
+  static Future<UserProfile> loadProfile() async {
+    final j = await _readJson('profile.json');
+    return j == null
+        ? const UserProfile()
+        : UserProfile.fromJson(Map<String, dynamic>.from(j));
+  }
+
+  static Future<void> saveProfile(UserProfile p) =>
+      _writeJson('profile.json', p.toJson());
+
+  // ---------------- Audio Favorit ----------------
+  static Future<List<String>> loadFavoriteSounds() async {
+    final j = await _readJson('favorite_sounds.json');
+    if (j is! List) return ['rain'];
+    return j.map((e) => e.toString()).toList();
+  }
+
+  static Future<void> saveFavoriteSounds(List<String> favs) =>
+      _writeJson('favorite_sounds.json', favs);
 
   // ---------------- Alarm ----------------
   static Future<AlarmSettings> loadAlarm() async {
@@ -58,7 +86,17 @@ class Storage {
   static Future<void> saveAlarm(AlarmSettings s) =>
       _writeJson('alarm.json', s.toJson());
 
-  // ---------------- Sesi ----------------
+  static Future<void> saveAlarmState(AlarmState s) =>
+      _writeJson('alarm_state.json', s.toJson());
+
+  static Future<AlarmState> loadAlarmState() async {
+    final j = await _readJson('alarm_state.json');
+    return j == null
+        ? const AlarmState()
+        : AlarmState.fromJson(Map<String, dynamic>.from(j));
+  }
+
+  // ---------------- Sesi & Jurnal Tidur ----------------
   static Future<List<SleepSession>> loadSessions() async {
     final j = await _readJson('sessions.json');
     if (j is! List) return [];
@@ -106,7 +144,6 @@ class Storage {
     await root();
   }
 
-  /// Sesi yang sedang berjalan (belum ada waktu selesai).
   static Future<SleepSession?> activeSession() async {
     final list = await loadSessions();
     for (final s in list) {
@@ -115,43 +152,48 @@ class Storage {
     return null;
   }
 
-  // ---------------- Sampel ----------------
+  // ---------------- Sampel Sensor ----------------
   static Future<File> samplesFile(String sessionId) async =>
       File('${(await root()).path}/samples/$sessionId.csv');
 
   static Future<void> appendSample(String sessionId, SleepSample s) async {
     final f = await samplesFile(sessionId);
-    await f.writeAsString('${s.toLine()}\n',
-        mode: FileMode.append, flush: true);
+    await f.writeAsString(
+      '${s.toLine()}\n',
+      mode: FileMode.append,
+      flush: true,
+    );
   }
 
   static Future<void> writeSamples(
       String sessionId, List<SleepSample> samples) async {
     final f = await samplesFile(sessionId);
-    await f.writeAsString(samples.map((e) => e.toLine()).join('\n'),
-        flush: true);
+    await f.writeAsString(
+      samples.map((e) => e.toLine()).join('\n'),
+      flush: true,
+    );
   }
 
   static Future<List<SleepSample>> loadSamples(String sessionId) async {
     final f = await samplesFile(sessionId);
     if (!f.existsSync()) return [];
     final lines = await f.readAsLines();
-    return lines
-        .map(SleepSample.fromLine)
-        .whereType<SleepSample>()
-        .toList();
+    return lines.map(SleepSample.fromLine).whereType<SleepSample>().toList();
   }
 
-  // ---------------- Status alarm ----------------
-  /// Status runtime alarm (target berikutnya, sedang berbunyi, dsb).
-  /// Ditulis oleh UI maupun service, sehingga selalu dibaca dari disk.
-  static Future<void> saveAlarmState(AlarmState s) =>
-      _writeJson('alarm_state.json', s.toJson());
-
-  static Future<AlarmState> loadAlarmState() async {
-    final j = await _readJson('alarm_state.json');
-    return j == null
-        ? const AlarmState()
-        : AlarmState.fromJson(Map<String, dynamic>.from(j));
+  /// Ekspor seluruh Jurnal Tidur ke format CSV untuk dibagikan / diunduh.
+  static Future<File> exportSessionsCsv(List<SleepSession> sessions) async {
+    final dir = await root();
+    final f = File('${dir.path}/ninabumi_jurnal_tidur.csv');
+    final buf = StringBuffer();
+    buf.writeln(
+        'id,mulai_tidur,bangun_tidur,durasi_menit,kualitas_1_5,mood,energi_persen,terbangun,smart_wake,service_restarts,catatan');
+    for (final s in sessions.where((e) => !e.isActive)) {
+      final noteClean = (s.note ?? '').replaceAll('"', "'").replaceAll('\n', ' ');
+      buf.writeln(
+          '${s.id},${s.start.toIso8601String()},${s.end?.toIso8601String() ?? ''},${s.durationMinutes},${s.qualityRating ?? ''},${s.mood?.title ?? ''},${s.energyLevel ?? ''},${s.manualAwakenings ?? 0},${s.smartWakeTriggered},${s.serviceRestarts},"$noteClean"');
+    }
+    await f.writeAsString(buf.toString(), flush: true);
+    return f;
   }
 }

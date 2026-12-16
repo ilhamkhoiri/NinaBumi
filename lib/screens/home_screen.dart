@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
-import '../core/smart_alarm_logic.dart';
 import '../models/sleep_models.dart';
 import '../services/app_controller.dart';
 import '../services/notification_service.dart';
 import '../services/sleep_tracking_service.dart';
+import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'alarm_screen.dart';
+import 'breathing_screen.dart';
 import 'session_detail_screen.dart';
-import 'settings_screen.dart';
+import 'streak_calendar_screen.dart';
 import 'tracking_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -48,11 +51,13 @@ class _HomeScreenState extends State<HomeScreen> {
       if (c.active == null) await c.startTracking();
       if (!mounted) return;
       await Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const TrackingScreen()));
+        MaterialPageRoute(builder: (_) => const TrackingScreen()),
+      );
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Gagal memulai perekaman: $e')));
+          SnackBar(content: Text('Gagal memulai perekaman: $e')),
+        );
       }
     } finally {
       if (mounted) setState(() => _starting = false);
@@ -67,48 +72,159 @@ class _HomeScreenState extends State<HomeScreen> {
           listenable: c,
           builder: (context, _) {
             final last = c.completed.firstOrNull;
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
+            final firstName = c.profile.name.trim().split(RegExp(r'\s+')).first;
+            final targetHours =
+                (c.profile.targetDurationMinutes / 60).toStringAsFixed(0);
+            final now = DateTime.now();
+
+            return Column(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                NinabumiTopBar(
+                  sectionTitle: 'Beranda',
+                  onAvatarTap: () => widget.onNavigate(4),
+                ),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 92),
+                    children: [
+                      // 1. Circadian Status Chip + Current Time
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(_greeting,
-                              style: const TextStyle(
-                                  color: NbColors.textDim, fontSize: 15)),
-                          const SizedBox(height: 2),
-                          const Text('Ninabumi',
-                              style: TextStyle(
-                                  fontSize: 30,
-                                  fontWeight: FontWeight.w700,
-                                  color: NbColors.moon,
-                                  letterSpacing: 0.5)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 11, vertical: 5),
+                            decoration: BoxDecoration(
+                              color:
+                                  NbColors.surfaceHigh.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: NbColors.glassBorder),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: c.active != null
+                                        ? Colors.greenAccent
+                                        : NbColors.tertiary,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  c.active != null
+                                      ? 'MEREKAM SIKLUS DI LATAR'
+                                      : 'RITME CIRCADIAN SIAP',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: NbColors.tertiary,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              const Icon(Icons.nights_stay_outlined,
+                                  size: 14, color: NbColors.primary),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${hhmm(now)} WIB',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: NbColors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
-                    ),
-                    IconButton(
-                      key: const Key('btn_settings'),
-                      icon: const Icon(Icons.tune),
-                      onPressed: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const SettingsScreen())),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      // Greeting
+                      Text(
+                        '$_greeting, $firstName ✨',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 27,
+                          fontWeight: FontWeight.w800,
+                          color: NbColors.onSurface,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      RichText(
+                        text: TextSpan(
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            color: NbColors.onSurfaceVariant,
+                          ),
+                          children: [
+                            const TextSpan(
+                                text: 'Kesiapan tidur optimal. Target tidurmu: '),
+                            TextSpan(
+                              text: '$targetHours jam',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: NbColors.warmCream,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+
+                      // 2. Sleep Score Hero Card (FR-04, FR-07)
+                      if (last != null)
+                        _buildHeroScoreCard(last)
+                      else
+                        _buildEmptyHeroCard(),
+                      const SizedBox(height: 16),
+
+                      // 3. Perekam Siklus Tidur Latar Belakang CTA (Background Service Persistence)
+                      _buildBackgroundTrackerCard(),
+                      const SizedBox(height: 22),
+
+                      // 4. Pintasan Malam (2x2 Grid)
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Pintasan Malam',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const Text(
+                            'Sentuh untuk buka',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: NbColors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      _buildShortcutsGrid(),
+                      const SizedBox(height: 18),
+
+                      // 5. Ninabumi AI Insight Malam Ini
+                      _buildAiInsightCard(last),
+                      const SizedBox(height: 18),
+
+                      // 6. Misi Sehat Hari Ini + 7-Day Consistency Strip
+                      _buildDailyMissionsCard(),
+                      const SizedBox(height: 16),
+
+                      // 7. Mode Redupkan Malam Banner
+                      _buildWindDownBanner(),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 4),
-                const Text('Biarkan bumi menyanyikan nina bobo untukmu.',
-                    style: TextStyle(color: NbColors.textDim)),
-                const SizedBox(height: 90),
-                _sleepButton(),
-                const SizedBox(height: 28),
-                _alarmCard(),
-                const SizedBox(height: 14),
-                if (last != null) _lastNightCard(last) else _emptyCard(),
-                const SizedBox(height: 14),
-                _tipCard(),
               ],
             );
           },
@@ -117,236 +233,937 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _sleepButton() {
-    final active = c.active != null;
-    return Center(
-      child: Column(
-        children: [
-          GestureDetector(
-            key: const Key('btn_start_sleep'),
-            onTap: _starting ? null : _startSleep,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [
-                  NbColors.moon.withValues(alpha: 0.95),
-                  NbColors.moon.withValues(alpha: 0.55),
-                ]),
-                boxShadow: [
-                  BoxShadow(
-                      color: NbColors.moon.withValues(alpha: 0.35),
-                      blurRadius: 60,
-                      spreadRadius: 8),
-                ],
-              ),
-              child: Center(
-                child: _starting
-                    ? const CircularProgressIndicator(color: NbColors.night)
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(active ? Icons.graphic_eq : Icons.bedtime,
-                              size: 46, color: NbColors.night),
-                          const SizedBox(height: 6),
-                          Text(active ? 'Sedang Tidur' : 'Mulai Tidur',
-                              style: const TextStyle(
-                                  color: NbColors.night,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700)),
-                        ],
-                      ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            active
-                ? 'Perekaman berjalan sejak ${hhmm(c.active!.start)} · ketuk untuk membuka'
-                : 'Letakkan ponsel di kasur dekat bantal',
-            key: const Key('txt_tracking_status'),
-            style: const TextStyle(color: NbColors.textDim, fontSize: 13),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _alarmCard() {
-    final a = c.alarm;
-    final target = c.alarmState.nextTarget;
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: () => widget.onNavigate(1),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: NbColors.forestDeep,
-                    borderRadius: BorderRadius.circular(16)),
-                child: const Icon(Icons.wb_twilight, color: NbColors.moon),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.enabled && target != null
-                          ? 'Alarm ${hhmm(target)}'
-                          : 'Alarm nonaktif',
-                      key: const Key('txt_home_alarm'),
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      a.enabled
-                          ? (a.smartWindowMinutes > 0
-                              ? 'Bangun pintar ${a.smartWindowMinutes} menit sebelumnya'
-                              : 'Alarm biasa')
-                          : 'Ketuk untuk mengatur alarm pintar',
-                      style: const TextStyle(
-                          color: NbColors.textDim, fontSize: 13),
-                    ),
-                  ],
-                ),
-              ),
-              if (a.enabled && target != null)
-                Text(
-                  'dalam\n${formatDuration(target.difference(DateTime.now()).inMinutes)}',
-                  textAlign: TextAlign.end,
-                  style:
-                      const TextStyle(color: NbColors.forest, fontSize: 12),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _lastNightCard(SleepSession session) {
+  Widget _buildHeroScoreCard(SleepSession session) {
     return FutureBuilder<SleepReport>(
       future: c.reportFor(session),
       builder: (context, snap) {
         final r = snap.data;
-        return Card(
-          child: InkWell(
-            key: const Key('card_last_night'),
-            borderRadius: BorderRadius.circular(22),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => SessionDetailScreen(session: session))),
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: r == null
-                  ? const SizedBox(
-                      height: 90,
-                      child: Center(child: CircularProgressIndicator()))
-                  : Row(
+        if (r == null) {
+          return const GlassCard(
+            child: SizedBox(
+              height: 140,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
+        }
+        final statusColor = NbColors.score(r.score);
+        final targetHrs = (c.profile.targetDurationMinutes / 60).round();
+
+        return GlassCard(
+          key: const Key('card_last_night'),
+          elevatedGlow: true,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SessionDetailScreen(session: session),
+            ),
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: NbColors.surfaceHighest,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.auto_awesome_rounded,
+                        color: NbColors.primary, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ScoreRing(score: r.score, size: 92),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                        Text(
+                          'Skor Tidur Semalam',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          'Diperbarui pukul ${hhmm(session.end ?? session.start)} • ${formatShortDate(session.start)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: NbColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: statusColor,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          r.shortScoreLabel,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  ScoreRing(score: r.score, size: 118),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: NbColors.surfaceLow.withValues(alpha: 0.75),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text('Tidur terakhir · ${formatShortDate(session.start)}',
-                                  style: const TextStyle(
-                                      color: NbColors.textDim, fontSize: 12)),
-                              const SizedBox(height: 4),
-                              Text(r.scoreLabel,
-                                  style: TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      color: NbColors.score(r.score))),
-                              const SizedBox(height: 6),
+                              const Row(
+                                children: [
+                                  Icon(Icons.timelapse_rounded,
+                                      size: 15, color: NbColors.secondary),
+                                  SizedBox(width: 6),
+                                  Text('Durasi Tidur',
+                                      style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: NbColors.onSurfaceVariant)),
+                                ],
+                              ),
                               Text(
-                                  '${formatDuration(r.totalSleepMinutes)} tidur · efisiensi ${r.efficiency.toStringAsFixed(0)}%',
-                                  style: const TextStyle(fontSize: 13)),
-                              Text(
-                                  'Nyenyak ${formatDuration(r.deepMinutes)} · REM ${formatDuration(r.remMinutes)}',
-                                  style: const TextStyle(
-                                      fontSize: 13, color: NbColors.textDim)),
+                                '${formatDuration(r.totalSleepMinutes)} / ${targetHrs}j',
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        const Icon(Icons.chevron_right,
-                            color: NbColors.textDim),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: NbColors.surfaceLow
+                                      .withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.bedtime_outlined,
+                                            size: 12,
+                                            color: NbColors.softPurple),
+                                        SizedBox(width: 4),
+                                        Text('Tidur',
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                color:
+                                                    NbColors.onSurfaceVariant)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      hhmm(session.start),
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Container(
+                                padding: const EdgeInsets.all(9),
+                                decoration: BoxDecoration(
+                                  color: NbColors.surfaceLow
+                                      .withValues(alpha: 0.75),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Row(
+                                      children: [
+                                        Icon(Icons.wb_sunny_outlined,
+                                            size: 12,
+                                            color: NbColors.statusFair),
+                                        SizedBox(width: 4),
+                                        Text('Bangun',
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                color:
+                                                    NbColors.onSurfaceVariant)),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      hhmm(session.end ?? DateTime.now()),
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-            ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _miniMetricPill(
+                    icon: Icons.speed_rounded,
+                    color: NbColors.tertiary,
+                    value: '${r.efficiency.toStringAsFixed(0)}%',
+                    label: 'Efisiensi Tidur',
+                  ),
+                  const SizedBox(width: 8),
+                  _miniMetricPill(
+                    icon: Icons.schedule_rounded,
+                    color: NbColors.primary,
+                    value: '${r.sleepLatencyMinutes}m',
+                    label: 'Waktu Terlelap',
+                  ),
+                  const SizedBox(width: 8),
+                  _miniMetricPill(
+                    icon: Icons.waves_rounded,
+                    color: NbColors.statusFair,
+                    value: '${r.awakenings}x',
+                    label: 'Gangguan',
+                  ),
+                ],
+              ),
+            ],
           ),
         );
       },
     );
   }
 
-  Widget _emptyCard() => const Card(
-        child: Padding(
-          padding: EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Icon(Icons.spa_outlined, color: NbColors.forest),
-              SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                    'Belum ada catatan tidur. Mulai tidur malam ini, atau buat data contoh dari Pengaturan.',
-                    style: TextStyle(color: NbColors.textDim)),
-              ),
-            ],
-          ),
+  Widget _miniMetricPill({
+    required IconData icon,
+    required Color color,
+    required String value,
+    required String label,
+  }) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: NbColors.surfaceLow.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(13),
         ),
-      );
-
-  Widget _tipCard() {
-    final a = c.alarm;
-    final wake = SmartAlarmLogic.nextAlarmTime(DateTime.now(), a.hour, a.minute);
-    final beds = SmartAlarmLogic.suggestedBedtimes(wake);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(18),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Row(children: [
-              Icon(Icons.eco, color: NbColors.forest, size: 20),
-              SizedBox(width: 8),
-              Text('Saran waktu tidur',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-            ]),
-            const SizedBox(height: 8),
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: color.withValues(alpha: 0.15),
+              ),
+              child: Icon(icon, size: 13, color: color),
+            ),
+            const SizedBox(height: 5),
             Text(
-                'Untuk bangun pukul ${hhmm(wake)} di akhir siklus tidur (±90 menit), cobalah tidur pada:',
-                style: const TextStyle(color: NbColors.textDim, fontSize: 13)),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                for (var i = 0; i < beds.length; i++)
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(hhmm(beds[i]),
-                            style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                                color: NbColors.moon)),
-                        Text('${6 - i} siklus',
-                            style: const TextStyle(
-                                fontSize: 11, color: NbColors.textDim)),
-                      ],
-                    ),
-                  ),
-              ],
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: NbColors.onSurfaceVariant,
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildEmptyHeroCard() {
+    return GlassCard(
+      elevatedGlow: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  color: NbColors.surfaceHighest,
+                ),
+                child: const Icon(Icons.nights_stay_rounded,
+                    color: NbColors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Belum Ada Skor Tidur',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Text(
+                      'Mulai rekam tidur malam ini atau muat data contoh 7 hari.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: NbColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('btn_home_demo'),
+                  onPressed: () => c.generateDemo(),
+                  icon: const Icon(Icons.auto_graph_rounded, size: 17),
+                  label: const Text('Muat 7 Hari Contoh'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => widget.onNavigate(1),
+                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                  label: const Text('Catat Diary'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBackgroundTrackerCard() {
+    final active = c.active != null;
+    return GlassCard(
+      key: const Key('btn_start_sleep'),
+      backgroundColor: active
+          ? NbColors.tertiary.withValues(alpha: 0.16)
+          : NbColors.primary.withValues(alpha: 0.13),
+      borderColor: active
+          ? NbColors.tertiary.withValues(alpha: 0.5)
+          : NbColors.primary.withValues(alpha: 0.38),
+      onTap: _starting ? null : _startSleep,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: active
+                    ? [NbColors.tertiary, NbColors.primary]
+                    : [NbColors.primary, NbColors.softPurple],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: NbColors.primary.withValues(alpha: 0.35),
+                  blurRadius: 16,
+                ),
+              ],
+            ),
+            child: _starting
+                ? const Padding(
+                    padding: EdgeInsets.all(13),
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.4, color: NbColors.onPrimary),
+                  )
+                : Icon(
+                    active ? Icons.graphic_eq_rounded : Icons.bedtime_rounded,
+                    color: NbColors.onPrimary,
+                    size: 25,
+                  ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  active
+                      ? 'Sedang Merekam Siklus Tidur'
+                      : 'Rekam Siklus Tidur Malam Ini',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: NbColors.warmCream,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  active
+                      ? 'Aktif sejak ${hhmm(c.active!.start)} di latar belakang • Ketuk buka'
+                      : 'Deteksi fase Deep/REM & Smart Wake di latar belakang',
+                  key: const Key('txt_tracking_status'),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: NbColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.arrow_forward_ios_rounded,
+              size: 16, color: NbColors.primary),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShortcutsGrid() {
+    final alarmLabel = c.alarm.enabled
+        ? 'Pintar: ${hhmmFromParts(c.alarm.hour, c.alarm.minute)} WIB'
+        : 'Nonaktif • Ketuk atur';
+
+    return GridView.count(
+      crossAxisCount: 2,
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      mainAxisSpacing: 12,
+      crossAxisSpacing: 12,
+      childAspectRatio: 1.38,
+      children: [
+        _shortcutTile(
+          tileKey: const Key('shortcut_diary'),
+          icon: Icons.edit_note_rounded,
+          iconColor: NbColors.primary,
+          title: 'Catat Diary',
+          subtitle: 'Refleksi pikiran malam',
+          onTap: () => widget.onNavigate(1),
+        ),
+        _shortcutTile(
+          tileKey: const Key('shortcut_sounds'),
+          icon: Icons.graphic_eq_rounded,
+          iconColor: NbColors.tertiary,
+          title: 'Audio Tidur',
+          subtitle: 'Hujan & suara bumi',
+          onTap: () => widget.onNavigate(2),
+        ),
+        _shortcutTile(
+          tileKey: const Key('shortcut_breathing'),
+          icon: Icons.air_rounded,
+          iconColor: NbColors.tertiary,
+          title: 'Latihan Napas',
+          subtitle: 'Relaksasi 4-7-8 (3 mnt)',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const BreathingScreen()),
+          ),
+        ),
+        _shortcutTile(
+          tileKey: const Key('shortcut_alarm'),
+          icon: Icons.alarm_rounded,
+          iconColor: NbColors.softPurple,
+          title: 'Pasang Alarm',
+          subtitle: alarmLabel,
+          subtitleKey: const Key('txt_home_alarm'),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const AlarmScreen()),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _shortcutTile({
+    Key? tileKey,
+    required IconData icon,
+    required Color iconColor,
+    required String title,
+    required String subtitle,
+    Key? subtitleKey,
+    required VoidCallback onTap,
+  }) {
+    return GlassCard(
+      key: tileKey,
+      onTap: onTap,
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: NbColors.surfaceHighest,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: iconColor, size: 20),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                key: subtitleKey,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: NbColors.onSurfaceVariant,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAiInsightCard(SleepSession? last) {
+    final targetBed =
+        hhmmFromParts(c.profile.bedtimeHour, c.profile.bedtimeMinute);
+    final bodyText = c.completed.length >= 3
+        ? 'Pola tidurmu tercatat ${c.completed.length} malam. Cobalah minum air hangat dan redupkan layar 30 menit sebelum pukul $targetBed untuk mendorong fase Deep & REM serta mencapai skor Excellent (85+).'
+        : 'Mulai catat minimal 3 malam berturut-turut agar Ninabumi AI memetakan konsistensi ritme sirkadian dan korelasi suara alam terbaik untukmu.';
+
+    return GlassCard(
+      onTap: () => widget.onNavigate(3),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: NbColors.surfaceHighest,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.auto_awesome, size: 13, color: NbColors.primary),
+                    SizedBox(width: 5),
+                    Text(
+                      'INSIGHT TIDUR MALAM INI',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: NbColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Text(
+                'Ninabumi AI',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: NbColors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            bodyText,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: NbColors.onSurface,
+              height: 1.48,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.lightbulb_outline_rounded,
+                      size: 15, color: NbColors.statusFair),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Target malam ini: tidur pkl $targetBed',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: NbColors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const Row(
+                children: [
+                  Text(
+                    'Pelajari',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: NbColors.primary,
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      size: 16, color: NbColors.primary),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDailyMissionsCard() {
+    final mBreath = c.isMissionDoneToday('breathing_3m');
+    final mDiary = c.isMissionDoneToday('morning_diary');
+    final mSleep = c.isMissionDoneToday('sleep_on_time');
+    final doneCount = [mBreath, mDiary, mSleep].where((e) => e).length;
+    final todayWeekday = DateTime.now().weekday; // 1..7
+
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  color: NbColors.surfaceHighest,
+                ),
+                child: const Icon(Icons.verified_outlined,
+                    color: NbColors.statusFair, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Misi Sehat Hari Ini',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Text(
+                      'Selesaikan untuk tidur tenang',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: NbColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: NbColors.surfaceHigh,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '$doneCount/3 Selesai  |  +40 XP',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: NbColors.statusFair,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _missionRow(
+            done: mBreath,
+            title: 'Latihan napas 3m',
+            xp: '+15 XP',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const BreathingScreen()),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _missionRow(
+            done: mDiary,
+            title: 'Isi diary tidur pagi hari',
+            xp: '+15 XP',
+            onTap: () => widget.onNavigate(1),
+          ),
+          const SizedBox(height: 10),
+          _missionRow(
+            done: mSleep,
+            title:
+                'Tidur sebelum ${hhmmFromParts(c.profile.bedtimeHour, c.profile.bedtimeMinute)}',
+            xp: '+10 XP',
+            onTap: _startSleep,
+          ),
+          const Divider(height: 26, color: NbColors.glassBorder),
+          InkWell(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const StreakCalendarScreen()),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '🔥 Konsistensi Minggu Ini: ${c.completed.take(7).length} Catatan',
+                      style: const TextStyle(
+                          fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      'Streak ${c.profile.currentStreak} Hari! >',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NbColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(7, (i) {
+                    final wd = i + 1;
+                    final isToday = wd == todayWeekday;
+                    final isPastDone = wd < todayWeekday &&
+                        c.completed.length >= (todayWeekday - wd);
+                    return Column(
+                      children: [
+                        Text(
+                          shortDayName(wd),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: NbColors.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Container(
+                          width: 38,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: isToday
+                                ? NbColors.primary
+                                : (isPastDone
+                                    ? NbColors.surfaceHighest
+                                    : NbColors.surfaceLow),
+                          ),
+                          child: Center(
+                            child: isToday
+                                ? const Text(
+                                    'Kini',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: NbColors.onPrimary,
+                                    ),
+                                  )
+                                : Icon(
+                                    isPastDone
+                                        ? Icons.check_rounded
+                                        : Icons.circle,
+                                    size: isPastDone ? 15 : 5,
+                                    color: isPastDone
+                                        ? NbColors.tertiary
+                                        : NbColors.outlineVariant,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _missionRow({
+    required bool done,
+    required String title,
+    required String xp,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? NbColors.tertiary : NbColors.surfaceHighest,
+              ),
+              child: Icon(
+                done ? Icons.check_rounded : Icons.circle,
+                size: done ? 15 : 7,
+                color: done ? NbColors.onTertiary : NbColors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: done ? NbColors.onSurfaceVariant : NbColors.onSurface,
+                  decoration: done ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+            Text(
+              xp,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: NbColors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWindDownBanner() {
+    final snd = SoundService.instance;
+    return ListenableBuilder(
+      listenable: snd,
+      builder: (context, _) {
+        final playingRain = snd.playing == EarthSound.rain;
+        return GlassCard(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: NbColors.surfaceHighest,
+                ),
+                child: const Icon(Icons.self_improvement_rounded,
+                    color: NbColors.softPurple, size: 22),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mode Redupkan Malam',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Putar suara hujan hutan pinus',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: NbColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              FilledButton.icon(
+                onPressed: () {
+                  snd.toggle(EarthSound.rain);
+                  if (!playingRain) snd.setTimer(30);
+                },
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 38),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                ),
+                icon: Icon(
+                  playingRain ? Icons.stop_rounded : Icons.play_arrow_rounded,
+                  size: 17,
+                ),
+                label: Text(playingRain ? 'Hentikan' : 'Mulai',
+                    style: const TextStyle(fontSize: 12.5)),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

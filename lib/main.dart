@@ -3,6 +3,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'screens/alarm_ring_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/app_controller.dart';
 import 'services/notification_service.dart';
 import 'services/sleep_tracking_service.dart';
@@ -53,7 +54,9 @@ class _NinabumiAppState extends State<NinabumiApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      AppController.instance.refresh().then((_) => AppController.instance.checkAlarm());
+      AppController.instance
+          .refresh()
+          .then((_) => AppController.instance.checkAlarm());
     }
   }
 
@@ -62,11 +65,26 @@ class _NinabumiAppState extends State<NinabumiApp> with WidgetsBindingObserver {
     final nav = navigatorKey.currentState;
     if (nav == null) return;
     _ringShowing = true;
-    await nav.push(MaterialPageRoute(
-      builder: (_) => const AlarmRingScreen(),
-      fullscreenDialog: true,
-    ));
+    await nav.push(
+      MaterialPageRoute(
+        builder: (_) => const AlarmRingScreen(),
+        fullscreenDialog: true,
+      ),
+    );
     _ringShowing = false;
+  }
+
+  Widget _buildRoot() {
+    return ListenableBuilder(
+      listenable: AppController.instance,
+      builder: (context, _) {
+        final onboarded = AppController.instance.profile.onboardingCompleted;
+        if (!onboarded) {
+          return OnboardingScreen(onFinished: () {});
+        }
+        return const HomeShell();
+      },
+    );
   }
 
   @override
@@ -76,12 +94,10 @@ class _NinabumiAppState extends State<NinabumiApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
       theme: NbTheme.dark(),
-      // Rute awal apa pun (mis. '/alarm' dari service) selalu membuka
-      // HomeShell; layar alarm ditampilkan lewat checkAlarm().
-      onGenerateInitialRoutes: (_) =>
-          [MaterialPageRoute(builder: (_) => const HomeShell())],
-      onGenerateRoute: (_) =>
-          MaterialPageRoute(builder: (_) => const HomeShell()),
+      onGenerateInitialRoutes: (_) => [
+        MaterialPageRoute(builder: (_) => _buildRoot()),
+      ],
+      onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _buildRoot()),
     );
   }
 }

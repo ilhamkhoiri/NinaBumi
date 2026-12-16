@@ -2,36 +2,19 @@ import 'dart:math' as math;
 
 import '../models/sleep_models.dart';
 
-/// Konstanta ambang analisis. Dibuat publik agar mudah diuji & dikalibrasi.
+/// Konstanta ambang analisis aktigrafi.
 class AnalyzerConfig {
-  /// Indeks aktivitas (setelah smoothing) >= nilai ini dianggap TERJAGA.
   static const double awakeThreshold = 8.0;
-
-  /// Indeks aktivitas <= nilai ini adalah kandidat tidur NYENYAK.
   static const double deepThreshold = 0.6;
-
-  /// Batas atas aktivitas untuk kandidat REM (tidur ringan dengan gerak mikro).
   static const double remUpperThreshold = 3.0;
-
-  /// Minimal menit beruntun untuk dianggap tidur nyenyak.
   static const int minDeepRun = 10;
-
-  /// Minimal menit beruntun untuk dianggap REM.
   static const int minRemRun = 5;
-
-  /// REM baru mungkin muncul setelah sekian menit sejak mulai tertidur.
   static const int remEarliestAfterOnset = 70;
-
-  /// Onset tidur = awal dari N menit beruntun yang tidak terjaga.
   static const int onsetRun = 10;
-
-  /// Terbangun dihitung jika periode terjaga >= N menit.
   static const int minAwakeningRun = 2;
-
   static const List<double> smoothingWeights = [1, 2, 4, 2, 1];
 }
 
-/// Segmen tahapan beruntun untuk hipnogram.
 class StageSegment {
   final SleepStage stage;
   final int startMinute;
@@ -40,7 +23,32 @@ class StageSegment {
   int get endMinute => startMinute + length;
 }
 
-/// Hasil analisis sebuah sesi tidur.
+/// Komponen 4 Pilar Kualitas Tidur sesuai PRD (Durasi 40%, Konsistensi 25%,
+/// Kualitas Subjektif 20%, Minim Gangguan 15%).
+class SleepScorePillars {
+  final int durationScore; // 0-100 (Bobot 40%)
+  final int consistencyScore; // 0-100 (Bobot 25%)
+  final int subjectiveScore; // 0-100 (Bobot 20%)
+  final int disturbanceScore; // 0-100 (Bobot 15%)
+  final int bedtimeDeviationMinutes;
+
+  const SleepScorePillars({
+    required this.durationScore,
+    required this.consistencyScore,
+    required this.subjectiveScore,
+    required this.disturbanceScore,
+    this.bedtimeDeviationMinutes = 0,
+  });
+
+  int get weightedTotal => (durationScore * 0.40 +
+          consistencyScore * 0.25 +
+          subjectiveScore * 0.20 +
+          disturbanceScore * 0.15)
+      .round()
+      .clamp(0, 100);
+}
+
+/// Hasil analisis sebuah sesi tidur / entri jurnal.
 class SleepReport {
   final DateTime start;
   final DateTime end;
@@ -59,6 +67,7 @@ class SleepReport {
   final double efficiency;
   final int score;
   final int estimatedCycles;
+  final SleepScorePillars pillars;
 
   const SleepReport({
     required this.start,
@@ -78,10 +87,9 @@ class SleepReport {
     required this.efficiency,
     required this.score,
     required this.estimatedCycles,
+    required this.pillars,
   });
 
-  /// Persentase menit yang benar-benar terekam sensor (indikator
-  /// ketahanan service latar belakang).
   double get coverage =>
       timeInBedMinutes == 0 ? 0 : recordedMinutes / timeInBedMinutes * 100;
 
@@ -94,35 +102,187 @@ class SleepReport {
 
   List<StageSegment> get segments => SleepAnalyzer.toSegments(stages);
 
+  /// Label kategori skor sesuai PRD:
+  /// 85-100 Excellent, 70-84 Good, 50-69 Fair, 0-49 Needs Attention.
   String get scoreLabel {
-    if (score >= 85) return 'Sangat Nyenyak';
-    if (score >= 70) return 'Nyenyak';
-    if (score >= 50) return 'Cukup';
-    if (score > 0) return 'Kurang';
-    return 'Belum Ada Tidur';
+    if (score >= 85) return 'Excellent (Sangat Baik)';
+    if (score >= 70) return 'Good (Baik)';
+    if (score >= 50) return 'Fair (Cukup)';
+    if (score > 0) return 'Needs Attention';
+    return 'Belum Ada Data';
+  }
+
+  String get shortScoreLabel {
+    if (score >= 85) return 'Sangat Baik';
+    if (score >= 70) return 'Good (Baik)';
+    if (score >= 50) return 'Cukup (Fair)';
+    if (score > 0) return 'Perlu Perhatian';
+    return 'Belum Ada';
   }
 }
 
-/// Analisis tidur berbasis aktigrafi (gerakan) dari sensor akselerometer.
-///
-/// Algoritma (deterministik, dapat diuji):
-/// 1. Bangun grid per menit dari [start] s/d [end]; menit tanpa data = celah.
-/// 2. Haluskan aktivitas dengan bobot 1-2-4-2-1 (mengabaikan celah).
-/// 3. Klasifikasi: >= awakeThreshold -> terjaga; <= deepThreshold -> kandidat
-///    nyenyak; selainnya -> ringan. Celah mewarisi tahap sebelumnya.
-/// 4. Onset = awal 10 menit beruntun tidak terjaga; menit sebelumnya terjaga.
-/// 5. Kandidat nyenyak < 10 menit beruntun menjadi ringan.
-/// 6. Ringan dengan aktivitas < remUpperThreshold, >= 70 menit setelah onset
-///    dan >= 5 menit beruntun -> REM.
 class SleepAnalyzer {
+  /// Menghitung durasi tidur (menit) dengan aman termasuk lintas tengah malam.
+  static int calculateCrossMidnightDurationMinutes(
+      DateTime sleepTime, DateTime wakeTime) {
+    if (!wakeTime.isBefore(sleepTime)) {
+      return wakeTime.difference(sleepTime).inMinutes;
+    }
+    final adjustedWake = wakeTime.add(const Duration(days: 1));
+    return adjustedWake.difference(sleepTime).inMinutes;
+  }
+
+  /// Menghitung deviasi menit sirkadian antara waktu tidur aktual dan target.
+  static int bedtimeDeviationMinutes(
+      DateTime actualStart, int targetHour, int targetMinute) {
+    final actualMins = actualStart.hour * 60 + actualStart.minute;
+    final targetMins = targetHour * 60 + targetMinute;
+    var diff = (actualMins - targetMins).abs();
+    if (diff > 720) diff = 1440 - diff;
+    return diff;
+  }
+
+  /// Menghitung 4 pilar kualitas tidur sesuai PRD.
+  static SleepScorePillars computePillars({
+    required int totalSleepMinutes,
+    int targetMinutes = 480,
+    int bedtimeDeviationMins = 15,
+    int? subjectiveQualityRating, // 1..5
+    required int awakenings,
+    double? sensorEfficiency,
+  }) {
+    if (totalSleepMinutes <= 0) {
+      return const SleepScorePillars(
+        durationScore: 0,
+        consistencyScore: 0,
+        subjectiveScore: 0,
+        disturbanceScore: 0,
+      );
+    }
+
+    // 1. Durasi Tidur (40%): optimal di sekitar target (default 480m = 8j).
+    double durRatio = totalSleepMinutes / math.max(360, targetMinutes);
+    int durationScore;
+    if (durRatio <= 1.05) {
+      durationScore = (durRatio.clamp(0.0, 1.0) * 100).round();
+    } else {
+      // Penalti lembut bila tidur berlebihan (> 9.5 jam)
+      final over = totalSleepMinutes - (targetMinutes * 1.15);
+      durationScore =
+          over <= 0 ? 100 : (100 - over / 3).round().clamp(60, 100);
+    }
+
+    // 2. Konsistensi Jadwal (25%): deviasi <= 15m -> 100, >= 150m -> 35.
+    int consistencyScore;
+    if (bedtimeDeviationMins <= 15) {
+      consistencyScore = 100;
+    } else if (bedtimeDeviationMins >= 150) {
+      consistencyScore = 35;
+    } else {
+      consistencyScore =
+          (100 - (bedtimeDeviationMins - 15) * 65 / 135).round().clamp(35, 100);
+    }
+
+    // 3. Kualitas Subjektif (20%): dari rating 1-5, atau estimasi efisiensi.
+    int subjectiveScore;
+    if (subjectiveQualityRating != null && subjectiveQualityRating > 0) {
+      subjectiveScore = (subjectiveQualityRating.clamp(1, 5) * 20);
+    } else if (sensorEfficiency != null) {
+      subjectiveScore = (sensorEfficiency.clamp(40, 96)).round();
+    } else {
+      subjectiveScore = 80;
+    }
+
+    // 4. Minim Gangguan (15%): 0 terbangun = 100, berkurang 15 tiap gangguan.
+    final disturbanceScore = (100 - awakenings * 15).clamp(25, 100);
+
+    return SleepScorePillars(
+      durationScore: durationScore,
+      consistencyScore: consistencyScore,
+      subjectiveScore: subjectiveScore,
+      disturbanceScore: disturbanceScore,
+      bedtimeDeviationMinutes: bedtimeDeviationMins,
+    );
+  }
+
+  /// Analisis lengkap sesi tidur (mendukung rekaman sensor aktigrafi maupun
+  /// entri Jurnal Tidur manual tanpa sampel sensor).
   static SleepReport analyze({
     required DateTime start,
     required DateTime end,
     required List<SleepSample> samples,
+    SleepSession? sessionMeta,
+    UserProfile? profile,
   }) {
     final startFloor = _floorMinute(start);
     final total = math.max(0, end.difference(startFloor).inMinutes);
+    final targetMins = profile?.targetDurationMinutes ?? 480;
+    final deviation = bedtimeDeviationMinutes(
+      startFloor,
+      profile?.bedtimeHour ?? 23,
+      profile?.bedtimeMinute ?? 0,
+    );
 
+    // Mode Entri Jurnal Manual (tanpa sampel sensor latar belakang):
+    if (samples.isEmpty && (sessionMeta?.isManualEntry ?? false) && total > 0) {
+      final manualAwake = (sessionMeta?.manualAwakenings ?? 0);
+      final latency = 12;
+      final waso = manualAwake * 6;
+      final tst = math.max(0, total - latency - waso);
+      final deep = (tst * 0.22).round();
+      final rem = (tst * 0.23).round();
+      final light = math.max(0, tst - deep - rem);
+      final awake = total - tst;
+      final eff = total == 0 ? 0.0 : tst / total * 100;
+
+      // Bangun hipnogram sintetis untuk visualisasi siklus jurnal manual
+      final stages = List<SleepStage>.filled(total, SleepStage.light);
+      for (var i = 0; i < math.min(latency, total); i++) {
+        stages[i] = SleepStage.awake;
+      }
+      for (var i = latency; i < total; i++) {
+        final pos = (i - latency) % 90;
+        if (pos >= 18 && pos < 42) {
+          stages[i] = SleepStage.deep;
+        } else if (pos >= 68) {
+          stages[i] = SleepStage.rem;
+        } else {
+          stages[i] = SleepStage.light;
+        }
+      }
+
+      final pillars = computePillars(
+        totalSleepMinutes: tst,
+        targetMinutes: targetMins,
+        bedtimeDeviationMins: deviation,
+        subjectiveQualityRating: sessionMeta?.qualityRating,
+        awakenings: manualAwake,
+        sensorEfficiency: eff,
+      );
+
+      return SleepReport(
+        start: startFloor,
+        end: end,
+        stages: stages,
+        timeInBedMinutes: total,
+        recordedMinutes: total,
+        sleepOnsetMinute: total >= latency ? latency : null,
+        sleepLatencyMinutes: latency,
+        totalSleepMinutes: tst,
+        wasoMinutes: waso,
+        awakenings: manualAwake,
+        awakeMinutes: awake,
+        lightMinutes: light,
+        deepMinutes: deep,
+        remMinutes: rem,
+        efficiency: eff,
+        score: pillars.weightedTotal,
+        estimatedCycles: tst ~/ 90,
+        pillars: pillars,
+      );
+    }
+
+    // Mode Aktigrafi Sensor:
     // 1. Grid aktivitas per menit.
     final raw = List<double?>.filled(total, null);
     for (final s in samples) {
@@ -175,8 +335,12 @@ class SleepAnalyzer {
     }
 
     // 5. Nyenyak harus beruntun minimal minDeepRun.
-    _demoteShortRuns(stages, SleepStage.deep, AnalyzerConfig.minDeepRun,
-        SleepStage.light);
+    _demoteShortRuns(
+      stages,
+      SleepStage.deep,
+      AnalyzerConfig.minDeepRun,
+      SleepStage.light,
+    );
 
     // 6. REM.
     if (onset != null) {
@@ -209,7 +373,7 @@ class SleepAnalyzer {
     }
 
     // 7. Metrik.
-    var finalWake = 0; // indeks setelah menit tidur terakhir
+    var finalWake = 0;
     for (var i = total - 1; i >= 0; i--) {
       if (stages[i] != SleepStage.awake) {
         finalWake = i + 1;
@@ -250,13 +414,31 @@ class SleepAnalyzer {
     final efficiency = total == 0 ? 0.0 : tst / total * 100;
     final latency = onset ?? total;
 
-    final score = computeScore(
+    final score = sessionMeta?.qualityRating != null
+        ? computePillars(
+            totalSleepMinutes: tst,
+            targetMinutes: targetMins,
+            bedtimeDeviationMins: deviation,
+            subjectiveQualityRating: sessionMeta?.qualityRating,
+            awakenings: awakenings,
+            sensorEfficiency: efficiency,
+          ).weightedTotal
+        : computeScore(
+            totalSleepMinutes: tst,
+            efficiency: efficiency,
+            deepPct: tst == 0 ? 0 : deep / tst * 100,
+            remPct: tst == 0 ? 0 : rem / tst * 100,
+            latencyMinutes: latency,
+            awakenings: awakenings,
+          );
+
+    final pillars = computePillars(
       totalSleepMinutes: tst,
-      efficiency: efficiency,
-      deepPct: tst == 0 ? 0 : deep / tst * 100,
-      remPct: tst == 0 ? 0 : rem / tst * 100,
-      latencyMinutes: latency,
+      targetMinutes: targetMins,
+      bedtimeDeviationMins: deviation,
+      subjectiveQualityRating: sessionMeta?.qualityRating,
       awakenings: awakenings,
+      sensorEfficiency: efficiency,
     );
 
     return SleepReport(
@@ -277,11 +459,11 @@ class SleepAnalyzer {
       efficiency: efficiency,
       score: score,
       estimatedCycles: tst ~/ 90,
+      pillars: pillars,
     );
   }
 
-  /// Skor tidur 0-100:
-  /// durasi 35 + efisiensi 25 + nyenyak 15 + REM 10 + latensi 10 + kontinuitas 5.
+  /// Skor aktigrafi murni 0-100.
   static int computeScore({
     required int totalSleepMinutes,
     required double efficiency,
@@ -335,8 +517,12 @@ class SleepAnalyzer {
     return out;
   }
 
-  static void _demoteShortRuns(List<SleepStage> stages, SleepStage target,
-      int minRun, SleepStage replacement) {
+  static void _demoteShortRuns(
+    List<SleepStage> stages,
+    SleepStage target,
+    int minRun,
+    SleepStage replacement,
+  ) {
     var i = 0;
     while (i < stages.length) {
       if (stages[i] != target) {
