@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
@@ -112,16 +111,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   color: NbColors.primary, size: 20),
             ),
             const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Ninabumi',
-                    style: GoogleFonts.plusJakartaSans(
-                        fontSize: 18, fontWeight: FontWeight.w700)),
-                const Text('AI Sleep & Earth Serenity Companion',
-                    style: TextStyle(
-                        fontSize: 11, color: NbColors.onSurfaceVariant)),
-              ],
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ninabumi',
+                      style: NbTheme.heading(
+                          fontSize: 18, fontWeight: FontWeight.w700)),
+                  const Text('AI Sleep & Earth Serenity Companion',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11, color: NbColors.onSurfaceVariant)),
+                ],
+              ),
             ),
           ],
         ),
@@ -186,9 +188,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Icon(Icons.auto_awesome,
                         size: 14, color: NbColors.tertiary),
                     SizedBox(width: 6),
-                    Text('Sirkadian Seimbang & Suasana Bumi',
-                        style: TextStyle(
-                            fontSize: 11.5, color: NbColors.onSurface)),
+                    Flexible(
+                      child: Text('Sirkadian Seimbang & Suasana Bumi',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11.5, color: NbColors.onSurface)),
+                    ),
                   ],
                 ),
               ),
@@ -196,10 +201,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
         ),
         const SizedBox(height: 24),
-        RichText(
-          textAlign: TextAlign.center,
-          text: TextSpan(
-            style: GoogleFonts.plusJakartaSans(
+        Text.rich(
+          TextSpan(
+            style: NbTheme.heading(
               fontSize: 27,
               fontWeight: FontWeight.w800,
               color: NbColors.onSurface,
@@ -213,6 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
             ],
           ),
+          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 10),
         const Text(
@@ -256,10 +261,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           label: const Text('Mulai Perjalanan Tidur Sehat'),
         ),
         const SizedBox(height: 14),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 4,
           children: [
-            const Text('Sudah punya akun? ',
+            const Text('Sudah punya akun?',
                 style:
                     TextStyle(fontSize: 13, color: NbColors.onSurfaceVariant)),
             GestureDetector(
@@ -277,7 +285,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
             ),
-            const SizedBox(width: 14),
             TextButton.icon(
               key: const Key('btn_guest_mode'),
               onPressed: () {
@@ -328,7 +335,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     Expanded(
                       child: Text(
                         title,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: NbTheme.heading(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -380,7 +387,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: NbColors.primary, size: 20),
             const SizedBox(width: 6),
             Text('Ninabumi',
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                     fontSize: 17, fontWeight: FontWeight.w700)),
             const Spacer(),
             const SizedBox(width: 40),
@@ -409,7 +416,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Text(
           _isLoginMode ? 'Selamat Datang\nKembali' : 'Buat Akun\nNinabumi Baru',
           textAlign: TextAlign.center,
-          style: GoogleFonts.plusJakartaSans(
+          style: NbTheme.heading(
             fontSize: 26,
             fontWeight: FontWeight.w800,
             color: NbColors.warmCream,
@@ -555,7 +562,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 color: NbColors.primary, size: 18),
             const SizedBox(width: 6),
             Text('Ninabumi',
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                     fontSize: 16, fontWeight: FontWeight.w700)),
             const Spacer(),
             TextButton(
@@ -634,7 +641,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 14),
         Text(
           'Apa tujuan utama kualitas tidur Anda?',
-          style: GoogleFonts.plusJakartaSans(
+          style: NbTheme.heading(
               fontSize: 25, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
@@ -689,7 +696,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(g.$1,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: NbTheme.heading(
                                   fontWeight: FontWeight.w700, fontSize: 14.5)),
                           const SizedBox(height: 3),
                           Text(g.$2,
@@ -758,7 +765,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 14),
         Text(
           'Tentukan Ritme Sirkadian Ideal Anda',
-          style: GoogleFonts.plusJakartaSans(
+          style: NbTheme.heading(
               fontSize: 25, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
@@ -931,7 +938,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 Text(
                   hhmmFromParts(hour, minute),
-                  style: GoogleFonts.plusJakartaSans(
+                  style: NbTheme.heading(
                     fontSize: 23,
                     fontWeight: FontWeight.w800,
                     color: NbColors.onSurface,
@@ -963,7 +970,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 14),
         Text(
           'Personalisasi Pengantar Tidur & Bangun Pagi',
-          style: GoogleFonts.plusJakartaSans(
+          style: NbTheme.heading(
               fontSize: 24, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),

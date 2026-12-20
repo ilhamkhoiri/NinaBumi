@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
@@ -71,7 +70,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               children: [
                 Text(
                   'Bagaimana kualitas tidurmu? 🌅',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: NbTheme.heading(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                   ),
@@ -155,7 +154,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                             widget.showSavedBanner
                                 ? 'Konfirmasi & Skor Tidur'
                                 : formatDate(s.start),
-                            style: GoogleFonts.plusJakartaSans(
+                            style: NbTheme.heading(
                               fontSize: 16.5,
                               fontWeight: FontWeight.w700,
                             ),
@@ -220,7 +219,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           Text(
             'Jurnal Tidur Tersimpan!',
             textAlign: TextAlign.center,
-            style: GoogleFonts.plusJakartaSans(
+            style: NbTheme.heading(
               fontSize: 23,
               fontWeight: FontWeight.w800,
             ),
@@ -364,12 +363,19 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('🔔 Gangguan (15%)',
-                            style: TextStyle(fontSize: 12)),
-                        Text(
-                          '${r.awakenings}x Terbangun (WASO ${r.wasoMinutes}m)',
-                          style: const TextStyle(
-                              fontSize: 12, color: NbColors.onSurfaceVariant),
+                        const Flexible(
+                          child: Text('🔔 Gangguan (15%)',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12)),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            '${r.awakenings}x Terbangun (WASO ${r.wasoMinutes}m)',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, color: NbColors.onSurfaceVariant),
+                          ),
                         ),
                       ],
                     ),
@@ -389,13 +395,17 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Arsitektur & Siklus Tidur',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Arsitektur & Siklus Tidur',
+                      overflow: TextOverflow.ellipsis,
+                      style: NbTheme.heading(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '${r.estimatedCycles} Siklus (~90m)',
                     style: const TextStyle(
@@ -415,7 +425,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                childAspectRatio: 2.1,
+                childAspectRatio: 1.55,
                 children: [
                   MetricTile(
                     title: 'Nyenyak (Deep)',
@@ -468,7 +478,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   const SizedBox(width: 8),
                   Text(
                     'Telemetri Layanan Latar & Alarm Pintar',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: NbTheme.heading(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -522,7 +532,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                                 fontSize: 11, color: NbColors.tertiary)),
                         Text(
                           'Level ${c.profile.level}: ${c.profile.levelTitle}',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: NbTheme.heading(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -649,16 +659,27 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 6),
-                Text(label, style: const TextStyle(fontSize: 12)),
-              ],
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(icon, size: 14, color: color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(label,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
             ),
-            Text(
-              value,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                value,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
         ),

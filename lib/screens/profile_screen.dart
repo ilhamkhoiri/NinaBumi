@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/sleep_analyzer.dart';
@@ -200,7 +199,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       child: Center(
                                         child: Text(
                                           initials,
-                                          style: GoogleFonts.plusJakartaSans(
+                                          style: NbTheme.heading(
                                             fontSize: 22,
                                             fontWeight: FontWeight.w800,
                                             color: NbColors.onPrimary,
@@ -239,7 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                             child: Text(
                                               p.name,
                                               style:
-                                                  GoogleFonts.plusJakartaSans(
+                                                  NbTheme.heading(
                                                 fontSize: 18,
                                                 fontWeight: FontWeight.w800,
                                               ),
@@ -347,7 +346,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   const SizedBox(height: 8),
                                   Text(
                                     '${hhmmFromParts(p.bedtimeHour, p.bedtimeMinute)} WIB',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: NbTheme.heading(
                                       fontSize: 21,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -385,7 +384,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   const SizedBox(height: 8),
                                   Text(
                                     '${hhmmFromParts(p.wakeHour, p.wakeMinute)} WIB',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: NbTheme.heading(
                                       fontSize: 21,
                                       fontWeight: FontWeight.w800,
                                       color: NbColors.statusFair,
@@ -420,7 +419,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           color: NbColors.onSurfaceVariant)),
                                   Text(
                                     formatDurationLong(p.targetDurationMinutes),
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: NbTheme.heading(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -772,7 +771,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Text(
               value,
-              style: GoogleFonts.plusJakartaSans(
+              style: NbTheme.heading(
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
@@ -803,11 +802,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             Icon(icon, size: 19, color: NbColors.primary),
             const SizedBox(width: 8),
-            Text(
-              title,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+            Expanded(
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: NbTheme.heading(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],

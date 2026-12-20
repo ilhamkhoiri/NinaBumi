@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../models/sleep_models.dart';
@@ -307,7 +306,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
           const SizedBox(height: 18),
           Text(
             hhmm(now),
-            style: GoogleFonts.plusJakartaSans(
+            style: NbTheme.heading(
               fontSize: 78,
               fontWeight: FontWeight.w800,
               color: NbColors.warmCream,
@@ -410,7 +409,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                 children: [
                   Text(
                     '$_mathA + $_mathB = ',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: NbTheme.heading(
                       fontSize: 34,
                       fontWeight: FontWeight.w800,
                     ),
@@ -432,7 +431,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                     child: Text(
                       _mathInput.isEmpty ? '?' : _mathInput,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 34,
                         fontWeight: FontWeight.w800,
                         color: NbColors.primaryLight,
@@ -503,7 +502,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                                           size: 24)
                                       : Text(
                                           k,
-                                          style: GoogleFonts.plusJakartaSans(
+                                          style: NbTheme.heading(
                                             fontSize: 20,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -586,7 +585,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                     _memShowingPattern
                         ? 'Perhatikan urutan cahaya bumi...'
                         : 'Giliran Anda: Ketuk sesuai urutan!',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: NbTheme.heading(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -738,7 +737,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                             children: [
                               TextSpan(
                                 text: '$_stepsTaken',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: NbTheme.heading(
                                   fontSize: 44,
                                   fontWeight: FontWeight.w800,
                                   color: NbColors.onSurface,
@@ -746,7 +745,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
                               ),
                               TextSpan(
                                 text: ' / $_targetSteps',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: NbTheme.heading(
                                   fontSize: 20,
                                   color: NbColors.onSurfaceVariant,
                                 ),
@@ -860,7 +859,7 @@ class _AlarmRingScreenState extends State<AlarmRingScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   height: 1.2,

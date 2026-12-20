@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/smart_alarm_logic.dart';
 import '../models/sleep_models.dart';
@@ -127,7 +126,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
                           ),
                           Text(
                             'Alarm Pintar',
-                            style: GoogleFonts.plusJakartaSans(
+                            style: NbTheme.heading(
                               fontSize: 18,
                               fontWeight: FontWeight.w700,
                             ),
@@ -156,7 +155,7 @@ class _AlarmScreenState extends State<AlarmScreen> {
                                   children: [
                                     Text(
                                       'Alarm Pintar',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: NbTheme.heading(
                                         fontSize: 25,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -308,28 +307,33 @@ class _AlarmScreenState extends State<AlarmScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: NbColors.surfaceHighest,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.schedule_rounded,
-                                            size: 13, color: NbColors.primary),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          a.enabled
-                                              ? 'Berbunyi dalam ${until.inHours} jam ${until.inMinutes % 60} mnt'
-                                              : 'Alarm dijeda',
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w600),
-                                        ),
-                                      ],
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 5),
+                                      decoration: BoxDecoration(
+                                        color: NbColors.surfaceHighest,
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.schedule_rounded,
+                                              size: 13, color: NbColors.primary),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text(
+                                              a.enabled
+                                                  ? 'Berbunyi dalam ${until.inHours} jam ${until.inMinutes % 60} mnt'
+                                                  : 'Alarm dijeda',
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                   Row(
@@ -369,16 +373,22 @@ class _AlarmScreenState extends State<AlarmScreen> {
                                       CrossAxisAlignment.baseline,
                                   textBaseline: TextBaseline.alphabetic,
                                   children: [
-                                    Text(
-                                      hhmmFromParts(a.hour, a.minute),
-                                      key: const Key('txt_alarm_time'),
-                                      style: GoogleFonts.plusJakartaSans(
-                                        fontSize: 58,
-                                        fontWeight: FontWeight.w800,
-                                        color: a.enabled
-                                            ? NbColors.warmCream
-                                            : NbColors.onSurfaceVariant,
-                                        letterSpacing: -1.5,
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          hhmmFromParts(a.hour, a.minute),
+                                          key: const Key('txt_alarm_time'),
+                                          style: NbTheme.heading(
+                                            fontSize: 54,
+                                            fontWeight: FontWeight.w800,
+                                            color: a.enabled
+                                                ? NbColors.warmCream
+                                                : NbColors.onSurfaceVariant,
+                                            letterSpacing: -1.5,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 10),
@@ -542,19 +552,24 @@ class _AlarmScreenState extends State<AlarmScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Row(
-                                    children: [
-                                      const Icon(Icons.graphic_eq_rounded,
-                                          color: NbColors.primary, size: 20),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'Suara & Getaran Bangun',
-                                        style: GoogleFonts.plusJakartaSans(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w700,
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.graphic_eq_rounded,
+                                            color: NbColors.primary, size: 20),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Suara & Getaran Bangun',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: NbTheme.heading(
+                                              fontSize: 15.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
@@ -617,15 +632,22 @@ class _AlarmScreenState extends State<AlarmScreen> {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  const Text('🔉 Awal: Tenang (20%)',
-                                      style: TextStyle(
+                                  const Flexible(
+                                    child: Text('🔉 Awal: Tenang (20%)',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: NbColors.onSurfaceVariant)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      '🔊 Puncak: ${(a.peakVolume * 100).round()}%',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
                                           fontSize: 11,
-                                          color: NbColors.onSurfaceVariant)),
-                                  Text(
-                                    '🔊 Puncak: ${(a.peakVolume * 100).round()}%',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: NbColors.onSurfaceVariant),
+                                          color: NbColors.onSurfaceVariant),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -701,13 +723,17 @@ class _AlarmScreenState extends State<AlarmScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Misi Bangun Pagi',
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                            Expanded(
+                              child: Text(
+                                'Misi Bangun Pagi',
+                                overflow: TextOverflow.ellipsis,
+                                style: NbTheme.heading(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Container(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 4),

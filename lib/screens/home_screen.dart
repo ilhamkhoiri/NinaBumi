@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
@@ -118,7 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   c.active != null
                                       ? 'MEREKAM SIKLUS DI LATAR'
                                       : 'RITME CIRCADIAN SIAP',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: NbTheme.heading(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     color: NbColors.tertiary,
@@ -148,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       // Greeting
                       Text(
                         '$_greeting, $firstName ✨',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: NbTheme.heading(
                           fontSize: 27,
                           fontWeight: FontWeight.w800,
                           color: NbColors.onSurface,
@@ -192,11 +191,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Pintasan Malam',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Text(
+                              'Pintasan Malam',
+                              overflow: TextOverflow.ellipsis,
+                              style: NbTheme.heading(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const Text(
@@ -278,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(
                           'Skor Tidur Semalam',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: NbTheme.heading(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -343,22 +345,33 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Row(
-                                children: [
-                                  Icon(Icons.timelapse_rounded,
-                                      size: 15, color: NbColors.secondary),
-                                  SizedBox(width: 6),
-                                  Text('Durasi Tidur',
-                                      style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: NbColors.onSurfaceVariant)),
-                                ],
+                              const Flexible(
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.timelapse_rounded,
+                                        size: 15, color: NbColors.secondary),
+                                    SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text('Durasi',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              fontSize: 11.5,
+                                              color:
+                                                  NbColors.onSurfaceVariant)),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(
-                                '${formatDuration(r.totalSleepMinutes)} / ${targetHrs}j',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  '${formatDuration(r.totalSleepMinutes)} / ${targetHrs}j',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: NbTheme.heading(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
@@ -394,7 +407,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 3),
                                     Text(
                                       hhmm(session.start),
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: NbTheme.heading(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -431,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     const SizedBox(height: 3),
                                     Text(
                                       hhmm(session.end ?? DateTime.now()),
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: NbTheme.heading(
                                         fontSize: 13.5,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -506,7 +519,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 5),
             Text(
               value,
-              style: GoogleFonts.plusJakartaSans(
+              style: NbTheme.heading(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
                 color: color,
@@ -552,7 +565,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       'Belum Ada Skor Tidur',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),
@@ -647,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   active
                       ? 'Sedang Merekam Siklus Tidur'
                       : 'Rekam Siklus Tidur Malam Ini',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: NbTheme.heading(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: NbColors.warmCream,
@@ -759,7 +772,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
@@ -906,7 +919,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       'Misi Sehat Hari Ini',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                       ),

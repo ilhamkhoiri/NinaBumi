@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
@@ -77,11 +76,14 @@ class _SoundScreenState extends State<SoundScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Katalog Suara Lelap',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                          Expanded(
+                            child: Text(
+                              'Katalog Suara Lelap',
+                              overflow: TextOverflow.ellipsis,
+                              style: NbTheme.heading(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                           Text(
@@ -233,7 +235,7 @@ class _SoundScreenState extends State<SoundScreen> {
                             Text(
                               current.title,
                               textAlign: TextAlign.center,
-                              style: GoogleFonts.plusJakartaSans(
+                              style: NbTheme.heading(
                                 fontSize: 19,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -483,7 +485,7 @@ class _SoundScreenState extends State<SoundScreen> {
                                   const SizedBox(height: 6),
                                   Text(
                                     'Latihan Pernapasan 4–7–8',
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: NbTheme.heading(
                                       fontSize: 16,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -526,7 +528,7 @@ class _SoundScreenState extends State<SoundScreen> {
                       // Pilihan Lelap Malam Ini
                       Text(
                         'Pilihan Lelap Malam Ini',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: NbTheme.heading(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -568,7 +570,7 @@ class _SoundScreenState extends State<SoundScreen> {
                                     children: [
                                       Text(
                                         track.title,
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: NbTheme.heading(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                         ),

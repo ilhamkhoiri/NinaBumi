@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../services/app_controller.dart';
 import '../services/sound_service.dart';
@@ -160,7 +159,7 @@ class _BreathingScreenState extends State<BreathingScreen> {
                       children: [
                         Text(
                           'Latihan Pernapasan',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: NbTheme.heading(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                           ),
@@ -264,7 +263,7 @@ class _BreathingScreenState extends State<BreathingScreen> {
                           const SizedBox(height: 6),
                           Text(
                             phase.$1,
-                            style: GoogleFonts.plusJakartaSans(
+                            style: NbTheme.heading(
                               fontSize: 23,
                               fontWeight: FontWeight.w700,
                               color: NbColors.warmCream,
@@ -278,7 +277,7 @@ class _BreathingScreenState extends State<BreathingScreen> {
                             children: [
                               Text(
                                 '$_secondsLeftInPhase',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: NbTheme.heading(
                                   fontSize: 46,
                                   fontWeight: FontWeight.w800,
                                 ),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
@@ -86,7 +85,7 @@ class HomeShellState extends State<HomeShell> {
                             children: [
                               Text(
                                 track.title,
-                                style: GoogleFonts.plusJakartaSans(
+                                style: NbTheme.heading(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w700,
                                 ),

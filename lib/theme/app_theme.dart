@@ -69,9 +69,42 @@ class NbColors {
 }
 
 class NbTheme {
+  /// Diaktifkan saat Widget Testing agar tidak memicu unduhan HTTP font.
+  static bool useSystemFontsForTesting = false;
+
+  /// Helper tipografi judul Plus Jakarta Sans yang aman pada saat runtime maupun Widget Test.
+  static TextStyle heading({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? height,
+    double? letterSpacing,
+  }) {
+    if (useSystemFontsForTesting) {
+      return TextStyle(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        color: color,
+        height: height,
+        letterSpacing: letterSpacing,
+      );
+    }
+    return GoogleFonts.plusJakartaSans(
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      height: height,
+      letterSpacing: letterSpacing,
+    );
+  }
+
   static ThemeData dark() {
-    final baseText = GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
-    final headingFont = GoogleFonts.plusJakartaSans();
+    final baseText = useSystemFontsForTesting
+        ? ThemeData.dark().textTheme
+        : GoogleFonts.interTextTheme(ThemeData.dark().textTheme);
+    final headingFont = useSystemFontsForTesting
+        ? const TextStyle()
+        : GoogleFonts.plusJakartaSans();
 
     final textTheme = baseText.copyWith(
       displayLarge: headingFont.copyWith(

@@ -32,19 +32,32 @@ class NotificationService {
     _ready = true;
   }
 
-  static AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<
+  static AndroidFlutterLocalNotificationsPlugin? get _android {
+    if (!_ready) return null;
+    try {
+      return _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
-
-  static Future<void> requestPermissions() async {
-    await _android?.requestNotificationsPermission();
-    final canExact = await _android?.canScheduleExactNotifications() ?? true;
-    if (!canExact) await _android?.requestExactAlarmsPermission();
-    await _android?.requestFullScreenIntentPermission();
+    } catch (_) {
+      return null;
+    }
   }
 
-  static Future<bool> canScheduleExact() async =>
-      await _android?.canScheduleExactNotifications() ?? true;
+  static Future<void> requestPermissions() async {
+    try {
+      await _android?.requestNotificationsPermission();
+      final canExact = await _android?.canScheduleExactNotifications() ?? true;
+      if (!canExact) await _android?.requestExactAlarmsPermission();
+      await _android?.requestFullScreenIntentPermission();
+    } catch (_) {}
+  }
+
+  static Future<bool> canScheduleExact() async {
+    try {
+      return await _android?.canScheduleExactNotifications() ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
 
   static NotificationDetails _alarmDetails() => NotificationDetails(
         android: AndroidNotificationDetails(
@@ -69,6 +82,7 @@ class NotificationService {
   /// (mode alarmClock: tetap berbunyi walau perangkat Doze).
   static Future<void> scheduleAlarm(DateTime target,
       {String body = 'Selamat pagi! Saatnya bangun dengan tenang.'}) async {
+    if (!_ready) return;
     await cancelAlarms();
     final when = tz.TZDateTime.from(target, tz.UTC);
     try {
@@ -109,6 +123,7 @@ class NotificationService {
   }
 
   static Future<void> cancelAlarms() async {
+    if (!_ready) return;
     await _plugin.cancel(id: scheduledAlarmId);
     await _plugin.cancel(id: immediateAlarmId);
   }

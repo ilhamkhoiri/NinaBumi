@@ -70,7 +70,8 @@ class SoundService extends ChangeNotifier {
   SoundService._();
   static final SoundService instance = SoundService._();
 
-  final AudioPlayer _player = AudioPlayer();
+  AudioPlayer? _lazyPlayer;
+  AudioPlayer get _player => _lazyPlayer ??= AudioPlayer();
   EarthSound? playing;
   EarthSound selected = EarthSound.rain;
   bool loading = false;
@@ -154,7 +155,9 @@ class SoundService extends ChangeNotifier {
     _timer?.cancel();
     stopAt = null;
     activeTimerMinutes = null;
-    await _player.stop();
+    if (_lazyPlayer != null) {
+      await _lazyPlayer!.stop();
+    }
     playing = null;
     notifyListeners();
   }

@@ -39,7 +39,6 @@ dependencies:
   flutter_local_notifications: ^20.1.0
   timezone: ^0.10.1
   path_provider: ^2.1.5
-  permission_handler: ^13.0.2
   flutter_ringtone_player: ^4.0.0+4
   audioplayers: ^6.6.0
   google_fonts: ^6.3.2
@@ -47,6 +46,8 @@ dependencies:
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
 
   # The "flutter_lints" package below contains a set of recommended lints to

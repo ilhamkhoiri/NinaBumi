@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/sleep_analyzer.dart';
@@ -190,12 +189,15 @@ class _DiaryScreenState extends State<DiaryScreen> {
               color: selected ? NbColors.onPrimary : NbColors.onSurfaceVariant,
             ),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selected ? NbColors.onPrimary : NbColors.onSurfaceVariant,
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: NbTheme.heading(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? NbColors.onPrimary : NbColors.onSurfaceVariant,
+                ),
               ),
             ),
           ],
@@ -218,31 +220,35 @@ class _DiaryScreenState extends State<DiaryScreen> {
     ];
 
     return ListView(
+      key: const Key('list_diary_form'),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'REFLEKSI PAGI',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: NbColors.primary,
-                    letterSpacing: 0.6,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'REFLEKSI PAGI',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: NbColors.primary,
+                      letterSpacing: 0.6,
+                    ),
                   ),
-                ),
-                Text(
-                  'Jurnal Tidur Harian',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800,
+                  Text(
+                    'Jurnal Tidur Harian',
+                    overflow: TextOverflow.ellipsis,
+                    style: NbTheme.heading(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
@@ -297,7 +303,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     const SizedBox(height: 4),
                     Text(
                       '${d.day}',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                         color:
@@ -321,7 +327,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 children: [
                   Text(
                     'Durasi Tidur',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: NbTheme.heading(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -416,13 +422,17 @@ class _DiaryScreenState extends State<DiaryScreen> {
                                 color: NbColors.onSurfaceVariant)),
                       ],
                     ),
-                    Text(
-                      formatDurationLong(mins),
-                      key: const Key('txt_diary_duration'),
-                      style: GoogleFonts.plusJakartaSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: NbColors.onSurface,
+                    Flexible(
+                      child: Text(
+                        formatDurationLong(mins),
+                        key: const Key('txt_diary_duration'),
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: NbTheme.heading(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: NbColors.onSurface,
+                        ),
                       ),
                     ),
                   ],
@@ -442,17 +452,21 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 children: [
                   Text(
                     'Kualitas Tidur',
-                    style: GoogleFonts.plusJakartaSans(
+                    style: NbTheme.heading(
                       fontSize: 15.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Text(
-                    '${qualityLabels[_quality - 1]} ($_quality/5)',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: NbColors.warmCream,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      '${qualityLabels[_quality - 1]} ($_quality/5)',
+                      textAlign: TextAlign.end,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: NbColors.warmCream,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -486,7 +500,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
           children: [
             Text(
               'Mood Pagi Ini',
-              style: GoogleFonts.plusJakartaSans(
+              style: NbTheme.heading(
                 fontSize: 15.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -551,26 +565,35 @@ class _DiaryScreenState extends State<DiaryScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.bolt_rounded,
-                          size: 18, color: NbColors.tertiary),
-                      const SizedBox(width: 6),
-                      Text(
-                        'Tingkat Energi',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Row(
+                      children: [
+                        const Icon(Icons.bolt_rounded,
+                            size: 18, color: NbColors.tertiary),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Tingkat Energi',
+                            overflow: TextOverflow.ellipsis,
+                            style: NbTheme.heading(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                  Text(
-                    '${_energy.round()}% (${_energy >= 70 ? 'Siap beraktivitas' : _energy >= 40 ? 'Optimal' : 'Lesu'})',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: NbColors.primary,
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      '${_energy.round()}% (${_energy >= 70 ? 'Siap beraktivitas' : _energy >= 40 ? 'Optimal' : 'Lesu'})',
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: NbColors.primary,
+                      ),
                     ),
                   ),
                 ],
@@ -585,15 +608,24 @@ class _DiaryScreenState extends State<DiaryScreen> {
               const Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Lesu (0%)',
-                      style: TextStyle(
-                          fontSize: 10.5, color: NbColors.onSurfaceVariant)),
-                  Text('Optimal (50%)',
-                      style: TextStyle(
-                          fontSize: 10.5, color: NbColors.onSurfaceVariant)),
-                  Text('Penuh Daya (100%)',
-                      style: TextStyle(
-                          fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+                  Flexible(
+                    child: Text('Lesu (0%)',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+                  ),
+                  Flexible(
+                    child: Text('Optimal (50%)',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+                  ),
+                  Flexible(
+                    child: Text('Penuh Daya (100%)',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+                  ),
                 ],
               ),
             ],
@@ -614,7 +646,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       children: [
                         Text(
                           'Terbangun di Malam Hari',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: NbTheme.heading(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -637,7 +669,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
                       '${_awakenings}x',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
@@ -684,16 +716,23 @@ class _DiaryScreenState extends State<DiaryScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Catatan Malam',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
+            Expanded(
+              child: Text(
+                'Catatan Malam',
+                overflow: TextOverflow.ellipsis,
+                style: NbTheme.heading(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const Text('Tersimpan privat di perangkat',
-                style:
-                    TextStyle(fontSize: 11, color: NbColors.onSurfaceVariant)),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text('Tersimpan privat',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 11, color: NbColors.onSurfaceVariant)),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -755,9 +794,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
             children: [
               Icon(icon, size: 14, color: NbColors.onSurfaceVariant),
               const SizedBox(width: 5),
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 11.5, color: NbColors.onSurfaceVariant)),
+              Expanded(
+                child: Text(label,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 11.5, color: NbColors.onSurfaceVariant)),
+              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -767,15 +809,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
             children: [
               Text(
                 hhmmFromParts(hour, minute),
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(width: 6),
-              Text(sub,
-                  style: const TextStyle(
-                      fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+              Expanded(
+                child: Text(sub,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: NbColors.onSurfaceVariant)),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -810,6 +855,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     }).toList();
 
     return ListView(
+      key: const Key('list_diary_form'),
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
       children: [
         Row(
@@ -828,7 +874,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 ),
                 Text(
                   'Riwayat Jurnal',
-                  style: GoogleFonts.plusJakartaSans(
+                  style: NbTheme.heading(
                     fontSize: 23,
                     fontWeight: FontWeight.w800,
                   ),
@@ -920,7 +966,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                                 children: [
                                   Text(
                                     formatDate(s.start),
-                                    style: GoogleFonts.plusJakartaSans(
+                                    style: NbTheme.heading(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -970,7 +1016,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                                 Text(
                                   formatDuration(
                                       r?.totalSleepMinutes ?? s.durationMinutes),
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: NbTheme.heading(
                                     fontWeight: FontWeight.w800,
                                     color: NbColors.tertiary,
                                   ),
@@ -1056,7 +1102,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
             children: [
               Text(
                 'Ekspor Jurnal Tidur (CSV)',
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),

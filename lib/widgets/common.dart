@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
@@ -239,7 +238,7 @@ class NinabumiTopBar extends StatelessWidget {
                   children: [
                     Text(
                       'Ninabumi',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: NbColors.onSurface,
@@ -276,7 +275,7 @@ class NinabumiTopBar extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       '${c.profile.currentStreak} Hari',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: NbColors.warmCream,
@@ -304,7 +303,7 @@ class NinabumiTopBar extends StatelessWidget {
                   child: Center(
                     child: Text(
                       initials,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: NbColors.primary,
@@ -351,7 +350,7 @@ class ScoreRing extends StatelessWidget {
               Text(
                 '$score',
                 key: const Key('score_value'),
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: size * 0.31,
                   fontWeight: FontWeight.w800,
                   color: NbColors.onSurface,
@@ -588,7 +587,7 @@ class MetricTile extends StatelessWidget {
           Text(
             value,
             key: valueKey == null ? null : Key(valueKey!),
-            style: GoogleFonts.plusJakartaSans(
+            style: NbTheme.heading(
               fontSize: 20,
               fontWeight: FontWeight.w700,
               color: NbColors.onSurface,

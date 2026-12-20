@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
@@ -72,7 +71,7 @@ class _StreakCalendarScreenState extends State<StreakCalendarScreen> {
                               children: [
                                 Text(
                                   'Riwayat & Kalender Streak',
-                                  style: GoogleFonts.plusJakartaSans(
+                                  style: NbTheme.heading(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -158,7 +157,7 @@ class _StreakCalendarScreenState extends State<StreakCalendarScreen> {
                                         children: [
                                           Text(
                                             '${c.profile.currentStreak}',
-                                            style: GoogleFonts.plusJakartaSans(
+                                            style: NbTheme.heading(
                                               fontSize: 42,
                                               fontWeight: FontWeight.w800,
                                             ),
@@ -265,7 +264,7 @@ class _StreakCalendarScreenState extends State<StreakCalendarScreen> {
                                     children: [
                                       Text(
                                         'Bulan ${_month.month}/${_month.year}',
-                                        style: GoogleFonts.plusJakartaSans(
+                                        style: NbTheme.heading(
                                           fontSize: 15.5,
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -395,7 +394,7 @@ class _StreakCalendarScreenState extends State<StreakCalendarScreen> {
                           children: [
                             Text(
                               'Milestone & Lencana',
-                              style: GoogleFonts.plusJakartaSans(
+                              style: NbTheme.heading(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                               ),

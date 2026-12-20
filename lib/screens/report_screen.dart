@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/sleep_analyzer.dart';
@@ -71,7 +70,7 @@ class _ReportScreenState extends State<ReportScreen> {
                                   children: [
                                     Text(
                                       'Analisis & Tren Tidur',
-                                      style: GoogleFonts.plusJakartaSans(
+                                      style: NbTheme.heading(
                                         fontSize: 23,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -211,7 +210,7 @@ class _ReportScreenState extends State<ReportScreen> {
               const SizedBox(height: 12),
               Text(
                 'Buka Analisis Tren Sirkadian AI Anda',
-                style: GoogleFonts.plusJakartaSans(
+                style: NbTheme.heading(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                 ),
@@ -236,11 +235,19 @@ class _ReportScreenState extends State<ReportScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Progres Milestone',
-                            style: TextStyle(fontSize: 11.5)),
-                        Text('$count dari 3 Hari (${(count * 100 ~/ 3)}%)',
-                            style: const TextStyle(
-                                fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        const Flexible(
+                          child: Text('Progres Milestone',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11.5)),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                              '$count dari 3 Hari (${(count * 100 ~/ 3)}%)',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontSize: 11.5, fontWeight: FontWeight.w700)),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -283,13 +290,13 @@ class _ReportScreenState extends State<ReportScreen> {
           const SizedBox(height: 18),
           Text(
             'Tinjauan Catatan Terbaru',
-            style: GoogleFonts.plusJakartaSans(
+            style: NbTheme.heading(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 10),
-          for (var i = 0; i < list.length; i++)
+          for (var i = 0; i < math.min(list.length, reports.length); i++)
             _sessionHistoryTile(list[i], reports[i]),
         ],
       ],
@@ -388,25 +395,30 @@ class _ReportScreenState extends State<ReportScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Ritme Sirkadian 7 Hari',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Ritme Sirkadian 7 Hari',
+                          overflow: TextOverflow.ellipsis,
+                          style: NbTheme.heading(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Target harian: ${(c.profile.targetDurationMinutes / 60).round()} Jam tidur malam',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: NbColors.onSurfaceVariant,
+                        Text(
+                          'Target harian: ${(c.profile.targetDurationMinutes / 60).round()} Jam tidur malam',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: NbColors.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
                   InkWell(
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
@@ -527,21 +539,25 @@ class _ReportScreenState extends State<ReportScreen> {
                           const Icon(Icons.bedtime_outlined,
                               size: 18, color: NbColors.primary),
                           const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Rata-rata Tidur',
-                                  style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: NbColors.onSurfaceVariant)),
-                              Text(
-                                '${hhmm(subSessions.first.start)} WIB',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Rata-rata Tidur',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: NbColors.onSurfaceVariant)),
+                                Text(
+                                  '${hhmm(subSessions.first.start)} WIB',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: NbTheme.heading(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -552,21 +568,25 @@ class _ReportScreenState extends State<ReportScreen> {
                           const Icon(Icons.wb_sunny_outlined,
                               size: 18, color: NbColors.tertiary),
                           const SizedBox(width: 8),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Rata-rata Bangun',
-                                  style: TextStyle(
-                                      fontSize: 10.5,
-                                      color: NbColors.onSurfaceVariant)),
-                              Text(
-                                '${hhmm(subSessions.first.end ?? DateTime.now())} WIB',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w700,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('Rata-rata Bangun',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: NbColors.onSurfaceVariant)),
+                                Text(
+                                  '${hhmm(subSessions.first.end ?? DateTime.now())} WIB',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: NbTheme.heading(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -583,25 +603,30 @@ class _ReportScreenState extends State<ReportScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Komposisi Skor Tidur',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Komposisi Skor Tidur',
+                    overflow: TextOverflow.ellipsis,
+                    style: NbTheme.heading(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const Text(
-                  'Dihitung dari 4 pilar kualitas tidur PRD',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: NbColors.onSurfaceVariant,
+                  const Text(
+                    'Dihitung dari 4 pilar kualitas tidur PRD',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: NbColors.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
@@ -680,7 +705,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       children: [
                         Text(
                           'Rekomendasi Pintar AI Ninabumi',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: NbTheme.heading(
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -717,7 +742,7 @@ class _ReportScreenState extends State<ReportScreen> {
         // 5. Riwayat Lengkap Sesi
         Text(
           'Riwayat Sesi & Rekaman',
-          style: GoogleFonts.plusJakartaSans(
+          style: NbTheme.heading(
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -751,10 +776,13 @@ class _ReportScreenState extends State<ReportScreen> {
                   children: [
                     Row(
                       children: [
-                        Text(title,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w700, fontSize: 13.5)),
-                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(title,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        ),
+                        const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 6, vertical: 2),
@@ -786,7 +814,7 @@ class _ReportScreenState extends State<ReportScreen> {
                   children: [
                     TextSpan(
                       text: '$score',
-                      style: GoogleFonts.plusJakartaSans(
+                      style: NbTheme.heading(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
                         color: NbColors.onSurface,

@@ -10,9 +10,11 @@ import '../models/sleep_models.dart';
 class Storage {
   Storage._();
   static Directory? _root;
+  static Directory? _testOverride;
 
   /// Mengatur direktori penyimpanan khusus untuk pengujian terisolasi (Mobile Testing).
   static void overrideRootForTesting(Directory? testDir) {
+    _testOverride = testDir;
     if (testDir != null) {
       if (!testDir.existsSync()) testDir.createSync(recursive: true);
       final samples = Directory('${testDir.path}/samples');
@@ -23,6 +25,15 @@ class Storage {
 
   static Future<Directory> root() async {
     if (_root != null) return _root!;
+    if (_testOverride != null) {
+      if (!_testOverride!.existsSync()) {
+        _testOverride!.createSync(recursive: true);
+      }
+      final samples = Directory('${_testOverride!.path}/samples');
+      if (!samples.existsSync()) samples.createSync(recursive: true);
+      _root = _testOverride;
+      return _root!;
+    }
     final docs = await getApplicationDocumentsDirectory();
     final dir = Directory('${docs.path}/ninabumi');
     if (!dir.existsSync()) dir.createSync(recursive: true);
@@ -39,7 +50,9 @@ class Storage {
     final f = await _file(name);
     if (!f.existsSync()) return null;
     try {
-      final txt = await f.readAsString();
+      final txt = _testOverride != null
+          ? f.readAsStringSync()
+          : await f.readAsString();
       if (txt.trim().isEmpty) return null;
       return jsonDecode(txt);
     } catch (_) {
@@ -49,8 +62,13 @@ class Storage {
 
   static Future<void> _writeJson(String name, Object? data) async {
     final f = await _file(name);
+    final payload = jsonEncode(data);
+    if (_testOverride != null) {
+      f.writeAsStringSync(payload, flush: true);
+      return;
+    }
     final tmp = File('${f.path}.tmp');
-    await tmp.writeAsString(jsonEncode(data), flush: true);
+    await tmp.writeAsString(payload, flush: true);
     await tmp.rename(f.path);
   }
 
@@ -177,7 +195,8 @@ class Storage {
   static Future<List<SleepSample>> loadSamples(String sessionId) async {
     final f = await samplesFile(sessionId);
     if (!f.existsSync()) return [];
-    final lines = await f.readAsLines();
+    final lines =
+        _testOverride != null ? f.readAsLinesSync() : await f.readAsLines();
     return lines.map(SleepSample.fromLine).whereType<SleepSample>().toList();
   }
 

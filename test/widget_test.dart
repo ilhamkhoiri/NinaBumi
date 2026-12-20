@@ -1,220 +1,383 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ninabumi/core/demo_data.dart';
-import 'package:ninabumi/core/sleep_analyzer.dart';
-import 'package:ninabumi/core/smart_alarm_logic.dart';
 import 'package:ninabumi/models/sleep_models.dart';
+import 'package:ninabumi/screens/alarm_ring_screen.dart';
+import 'package:ninabumi/screens/alarm_screen.dart';
+import 'package:ninabumi/screens/home_shell.dart';
+import 'package:ninabumi/screens/onboarding_screen.dart';
+import 'package:ninabumi/services/app_controller.dart';
+import 'package:ninabumi/services/storage.dart';
+import 'package:ninabumi/theme/app_theme.dart';
 
+/// ===========================================================================
+/// SUITE UJI 4: MOBILE UI, WIDGET & USER FLOW TESTING (NINABUMI)
+/// Menguji interaksi pengguna nyata di layar ponsel: Onboarding, Navigasi 5 Tab,
+/// Catat Jurnal Tidur, Konfigurasi Alarm Pintar, Misi Bangun 20 Langkah, dan
+/// Laporan Analisis 7 Hari.
+/// ===========================================================================
 void main() {
-  // =========================================================================
-  // 1. PENGUJIAN PENJADWALAN ALARM PINTAR (SMART ALARM SCHEDULING)
-  // =========================================================================
-  group('Fokus Uji 1: Penjadwalan Alarm Pintar (SmartAlarmLogic)', () {
-    test('nextAlarmTime memilih hari yang sama jika jam belum lewat', () {
-      final now = DateTime(2026, 12, 16, 22, 30);
-      final next = SmartAlarmLogic.nextAlarmTime(now, 23, 0);
-      expect(next, DateTime(2026, 12, 16, 23, 0));
-    });
+  TestWidgetsFlutterBinding.ensureInitialized();
+  NbTheme.useSystemFontsForTesting = true;
 
-    test('nextAlarmTime memilih esok hari jika jam sudah lewat (lintas tengah malam)', () {
-      final now = DateTime(2026, 12, 16, 23, 15);
-      final next = SmartAlarmLogic.nextAlarmTime(now, 7, 0);
-      expect(next, DateTime(2026, 12, 17, 7, 0));
-    });
+  late Directory tempDir;
 
-    test('decide mengembalikan none di luar jendela bangun pintar', () {
-      final target = DateTime(2026, 12, 17, 7, 0);
-      final now = DateTime(2026, 12, 17, 6, 10); // 50 menit sebelum target (window 20m)
-      final decision = SmartAlarmLogic.decide(
-        now: now,
-        target: target,
-        windowMinutes: 20,
-        recentActivity: const [3.5, 4.2, 3.0],
-      );
-      expect(decision, AlarmDecision.none);
-    });
-
-    test('decide menahan alarm saat di dalam jendela pintar namun pengguna masih tidur nyenyak', () {
-      final target = DateTime(2026, 12, 17, 7, 0);
-      final now = DateTime(2026, 12, 17, 6, 45); // di dalam window 20m
-      final decision = SmartAlarmLogic.decide(
-        now: now,
-        target: target,
-        windowMinutes: 20,
-        recentActivity: const [0.1, 0.2, 0.15], // tidur nyenyak (deep sleep)
-      );
-      expect(decision, AlarmDecision.none);
-    });
-
-    test('decide memicu smartWake saat di dalam jendela pintar dan fase tidur ringan terdeteksi', () {
-      final target = DateTime(2026, 12, 17, 7, 0);
-      final now = DateTime(2026, 12, 17, 6, 48);
-      final decision = SmartAlarmLogic.decide(
-        now: now,
-        target: target,
-        windowMinutes: 20,
-        recentActivity: const [1.8, 2.4, 2.1], // tidur ringan (mean >= 1.5)
-      );
-      expect(decision, AlarmDecision.smartWake);
-    });
-
-    test('decide selalu memicu hardWake tepat atau lewat waktu target (anti-terlewat)', () {
-      final target = DateTime(2026, 12, 17, 7, 0);
-      final decision = SmartAlarmLogic.decide(
-        now: target,
-        target: target,
-        windowMinutes: 20,
-        recentActivity: const [0.0, 0.0, 0.0], // walau sangat nyenyak
-      );
-      expect(decision, AlarmDecision.hardWake);
-    });
-
-    test('suggestedBedtimes menghitung mundur siklus 90 menit + 15 menit latensi tidur', () {
-      final wake = DateTime(2026, 12, 17, 7, 0);
-      final beds = SmartAlarmLogic.suggestedBedtimes(wake);
-      expect(beds.length, 3);
-      // 6 siklus = 540m + 15m = 555m (9j 15m sebelum 07:00 -> 21:45)
-      expect(beds[0], DateTime(2026, 12, 16, 21, 45));
-      // 5 siklus = 450m + 15m = 465m (7j 45m sebelum 07:00 -> 23:15)
-      expect(beds[1], DateTime(2026, 12, 16, 23, 15));
-    });
+  setUpAll(() {
+    // Mock MethodChannels untuk plugin native Android & Audioplayers agar non-blocking di VM test
+    for (final chName in const [
+      'flutter_foreground_task/methods',
+      'dexterous.com/flutter/local_notifications',
+      'flutter_ringtone_player',
+      'xyz.luan/audioplayers',
+      'xyz.luan/audioplayers.global',
+      'dev.fluttercommunity.plus/sensors/method',
+      'dev.fluttercommunity.plus/sensors/accelerometer',
+    ]) {
+      final ch = MethodChannel(chName);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(ch, (call) async {
+        switch (call.method) {
+          case 'isRunningService':
+            return false;
+          case 'isIgnoringBatteryOptimizations':
+          case 'canScheduleExactAlarms':
+          case 'canScheduleExactNotifications':
+            return true;
+          case 'checkNotificationPermission':
+            return 0;
+          case 'getNotificationAppLaunchDetails':
+            return {'notificationLaunchedApp': false};
+          default:
+            return null;
+        }
+      });
+    }
   });
 
-  // =========================================================================
-  // 2. PENGUJIAN KETAHANAN PEREKAMAN LATAR BELAKANG & SERIALISASI PERSISTEN
-  // =========================================================================
-  group('Fokus Uji 2: Perekaman Latar Belakang & Persistensi Data', () {
-    test('SleepSample CSV round-trip tidak kehilangan presisi waktu maupun aktivitas', () {
-      final t = DateTime(2026, 12, 16, 23, 42);
-      final sample = SleepSample(t, 3.456);
-      final line = sample.toLine();
-      final parsed = SleepSample.fromLine(line);
-      expect(parsed, isNotNull);
-      expect(parsed!.time, t);
-      expect(parsed.activity, closeTo(3.456, 0.001));
+  Widget wrap(Widget child) {
+    return MaterialApp(
+      theme: NbTheme.dark(),
+      home: child,
+    );
+  }
+
+  Future<void> initIsolatedStorage(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      tempDir = await Directory.systemTemp.createTemp('ninabumi_ui_test_');
+      Storage.overrideRootForTesting(tempDir);
+      await AppController.instance.refresh();
+    });
+  }
+
+  Future<void> cleanIsolatedStorage(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      Storage.overrideRootForTesting(null);
+      try {
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      } catch (_) {}
+    });
+  }
+
+  testWidgets(
+      'TC-UI-01: Layar Onboarding menampilkan branding Ninabumi, disclaimer wellness & Mode Tamu berfungsi',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
 
-    test('SleepSession menyimpan telemetri serviceRestarts, smartWakeTriggered, dan Jurnal', () {
-      final session = SleepSession(
-        id: 'sess_01',
-        start: DateTime(2026, 12, 16, 23, 0),
-        end: DateTime(2026, 12, 17, 6, 48),
-        smartWakeTriggered: true,
-        serviceRestarts: 2,
-        qualityRating: 5,
-        mood: MorningMood.energetic,
-        energyLevel: 90,
-        tags: ['Audio Hujan Rintik'],
-        note: 'Tidur nyenyak walau ponsel sempat restart',
-      );
-      final restored = SleepSession.fromJson(session.toJson());
-      expect(restored.id, 'sess_01');
-      expect(restored.smartWakeTriggered, isTrue);
-      expect(restored.serviceRestarts, 2);
-      expect(restored.qualityRating, 5);
-      expect(restored.mood, MorningMood.energetic);
-      expect(restored.energyLevel, 90);
-      expect(restored.tags, contains('Audio Hujan Rintik'));
-    });
+    var finished = false;
+    await tester.pumpWidget(
+      wrap(OnboardingScreen(onFinished: () => finished = true)),
+    );
+    await tester.pump();
 
-    test('SleepAnalyzer tetap akurat & menangani celah rekaman (gap) saat service di-restart OS', () {
-      final start = DateTime(2026, 12, 16, 23, 0);
-      final fullSamples = DemoDataGenerator.generate(
-        start: start,
-        minutes: 420,
-        latency: 12,
-        seed: 7,
-      );
-      // Simulasikan OS mematikan service selama 15 menit (menit ke-120 s/d 134 hilang)
-      final gappedSamples = fullSamples
-          .where((s) {
-            final idx = s.time.difference(start).inMinutes;
-            return idx < 120 || idx >= 135;
-          })
-          .toList();
+    expect(find.text('Ninabumi'), findsOneWidget);
+    expect(find.textContaining('Tidur Lebih Nyenyak'), findsOneWidget);
 
-      final report = SleepAnalyzer.analyze(
-        start: start,
-        end: start.add(const Duration(minutes: 420)),
-        samples: gappedSamples,
-      );
+    // Scroll ke bawah untuk menemukan tombol mulai & Mode Tamu
+    final startBtn = find.byKey(const Key('btn_onboarding_start'));
+    await tester.scrollUntilVisible(startBtn, 200);
+    expect(startBtn, findsOneWidget);
 
-      expect(report.timeInBedMinutes, 420);
-      expect(report.recordedMinutes, 405); // 420 - 15 menit celah terdeteksi
-      expect(report.coverage, closeTo(405 / 420 * 100, 0.1));
-      expect(report.totalSleepMinutes, greaterThan(350));
-      expect(report.stages.length, 420); // hipnogram tetap utuh tanpa crash
-    });
+    final guestBtn = find.byKey(const Key('btn_guest_mode'));
+    await tester.scrollUntilVisible(guestBtn, 150);
+    await tester.tap(guestBtn);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(finished, isTrue);
+    expect(AppController.instance.profile.onboardingCompleted, isTrue);
+    expect(AppController.instance.profile.isGuest, isTrue);
   });
 
-  // =========================================================================
-  // 3. PENGUJIAN AKURASI LAPORAN METRIK ISTIRAHAT & 4 PILAR SKOR TIDUR
-  // =========================================================================
-  group('Fokus Uji 3: Akurasi Laporan Metrik Istirahat (SleepAnalyzer)', () {
-    test('Kalkulasi durasi lintas tengah malam (23:15 -> 07:00 = 465 menit)', () {
-      final sleep = DateTime(2026, 12, 16, 23, 15);
-      final wake = DateTime(2026, 12, 16, 7, 0);
-      final mins =
-          SleepAnalyzer.calculateCrossMidnightDurationMinutes(sleep, wake);
-      expect(mins, 465); // 7 jam 45 menit
+  testWidgets(
+      'TC-UI-02: Navigasi 5 Tab Utama (Beranda, Diary, Sounds, Insights, Profil) berjalan lancar',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
 
-    test('Invariansi total menit: Awake + Light + Deep + REM == Time In Bed', () {
-      final start = DateTime(2026, 12, 16, 22, 30);
-      const duration = 480;
-      final samples = DemoDataGenerator.generate(
-        start: start,
-        minutes: duration,
-        latency: 15,
-        wakeUps: const [200],
+    await tester.runAsync(() async {
+      await AppController.instance.updateProfile(
+        const UserProfile(name: 'Amanda Clarissa', onboardingCompleted: true),
       );
-
-      final r = SleepAnalyzer.analyze(
-        start: start,
-        end: start.add(const Duration(minutes: duration)),
-        samples: samples,
-      );
-
-      expect(r.timeInBedMinutes, duration);
-      expect(
-        r.awakeMinutes + r.lightMinutes + r.deepMinutes + r.remMinutes,
-        r.timeInBedMinutes,
-      );
-      expect(
-        r.lightMinutes + r.deepMinutes + r.remMinutes,
-        r.totalSleepMinutes,
-      );
-      expect(r.sleepLatencyMinutes, inInclusiveRange(12, 20));
-      expect(r.awakenings, greaterThanOrEqualTo(1));
-      expect(r.deepMinutes, greaterThan(40));
-      expect(r.remMinutes, greaterThan(30));
-      expect(r.efficiency, closeTo(r.totalSleepMinutes / duration * 100, 0.01));
-      expect(r.score, inInclusiveRange(70, 100));
     });
 
-    test('Formula 4 Pilar PRD (40% Durasi, 25% Konsistensi, 20% Subjektif, 15% Gangguan)', () {
-      final pillars = SleepAnalyzer.computePillars(
-        totalSleepMinutes: 480, // 100% dari target 8 jam -> 100
-        targetMinutes: 480,
-        bedtimeDeviationMins: 10, // <= 15m -> 100
-        subjectiveQualityRating: 5, // 5/5 -> 100
-        awakenings: 0, // 0x -> 100
-      );
-      expect(pillars.durationScore, 100);
-      expect(pillars.consistencyScore, 100);
-      expect(pillars.subjectiveScore, 100);
-      expect(pillars.disturbanceScore, 100);
-      expect(pillars.weightedTotal, 100);
+    await tester.pumpWidget(wrap(const HomeShell()));
+    await tester.pump();
 
-      // Uji tidur kurang & banyak gangguan
-      final poor = SleepAnalyzer.computePillars(
-        totalSleepMinutes: 240, // 4 jam -> 50
-        targetMinutes: 480,
-        bedtimeDeviationMins: 160, // jauh bergeser -> 35
-        subjectiveQualityRating: 2, // 2/5 -> 40
-        awakenings: 4, // 4x -> 40
-      );
-      // 50*0.4 + 35*0.25 + 40*0.2 + 40*0.15 = 20 + 8.75 + 8 + 6 = 42.75 -> 43
-      expect(poor.weightedTotal, 43);
+    // 1. Tab Beranda
+    expect(find.textContaining('Amanda'), findsOneWidget);
+    expect(find.text('Pintasan Malam'), findsOneWidget);
+
+    // 2. Tab Diary
+    await tester.tap(find.byKey(const Key('nav_diary')));
+    await tester.pump();
+    expect(find.text('Jurnal Tidur Harian'), findsOneWidget);
+    expect(find.byKey(const Key('txt_diary_duration')), findsOneWidget);
+
+    // 3. Tab Sounds
+    await tester.tap(find.byKey(const Key('nav_sound')));
+    await tester.pump();
+    expect(find.text('Katalog Suara Lelap'), findsOneWidget);
+    expect(find.text('Hujan Malam di Hutan Pinus'), findsWidgets);
+
+    // 4. Tab Insights (state data belum cukup < 3 hari)
+    await tester.tap(find.byKey(const Key('nav_report')));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 80)));
+    await tester.pump();
+    expect(find.text('Analisis & Tren Tidur'), findsOneWidget);
+    expect(find.byKey(const Key('txt_report_empty')), findsOneWidget);
+
+    // 5. Tab Profil
+    await tester.tap(find.byKey(const Key('nav_profile')));
+    await tester.pump();
+    expect(find.text('Target Rutinitas Tidur'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TC-UI-03: Menyimpan Jurnal Tidur Harian menambah XP, menampilkan Skor Pemulihan & memperbarui Riwayat',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
     });
+
+    await tester.runAsync(() async {
+      await AppController.instance.updateProfile(
+        const UserProfile(onboardingCompleted: true, totalXp: 100),
+      );
+    });
+
+    await tester.pumpWidget(wrap(const HomeShell()));
+    await tester.pump();
+
+    // Buka tab Diary
+    await tester.tap(find.byKey(const Key('nav_diary')));
+    await tester.pump();
+
+    // Scroll ke catatan malam & tombol simpan di dalam ListView aktif
+    final diaryScrollable = find
+        .descendant(
+          of: find.byKey(const Key('list_diary_form')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    final noteInput = find.byKey(const Key('input_diary_note'));
+    await tester.scrollUntilVisible(noteInput, 220, scrollable: diaryScrollable);
+    await tester.enterText(
+        noteInput, 'Tidur sangat tenang mendengarkan suara hujan');
+    await tester.pump();
+
+    final saveBtn = find.byKey(const Key('btn_save_diary'));
+    await tester.scrollUntilVisible(saveBtn, 150, scrollable: diaryScrollable);
+    await tester.tap(saveBtn);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 350)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(AppController.instance.completed.length, 1);
+    expect(AppController.instance.profile.totalXp, greaterThan(100));
+    expect(find.text('Jurnal Tidur Tersimpan!'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TC-UI-04: Konfigurasi Alarm Pintar (ubah Jendela Pintar & pilih Misi Bangun)',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(wrap(const AlarmScreen()));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pump();
+
+    expect(find.text('Alarm Pintar'), findsWidgets);
+
+    // Ubah jendela bangun pintar ke 30 menit
+    final chip30 = find.byKey(const Key('chip_window_30'));
+    await tester.scrollUntilVisible(chip30, 180);
+    await tester.tap(chip30);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(AppController.instance.alarm.smartWindowMinutes, 30);
+
+    // Pilih misi Pola Memori
+    final memCard = find.byKey(const Key('mission_card_memory'));
+    await tester.scrollUntilVisible(memCard, 220);
+    await tester.tap(memCard);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump();
+    expect(AppController.instance.alarm.missionType, WakeMissionType.memory);
+  });
+
+  testWidgets(
+      'TC-UI-05: Misi Bangun Pagi 20 Langkah menghitung langkah hingga alarm berhasil dimatikan & memberi +25 XP',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    late int xpBefore;
+    await tester.runAsync(() async {
+      xpBefore = AppController.instance.profile.totalXp;
+      await Storage.saveAlarm(
+        const AlarmSettings(
+          enabled: true,
+          hour: 7,
+          minute: 0,
+          missionType: WakeMissionType.steps,
+        ),
+      );
+      await Storage.saveAlarmState(
+        AlarmState(
+          nextTarget: DateTime.now(),
+          ringing: true,
+          smart: true,
+          firedAt: DateTime.now(),
+        ),
+      );
+      await AppController.instance.refresh();
+    });
+
+    await tester.pumpWidget(
+      wrap(
+        Builder(
+          builder: (ctx) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => Navigator.push(
+                  ctx,
+                  MaterialPageRoute(builder: (_) => const AlarmRingScreen()),
+                ),
+                child: const Text('Buka Alarm'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Buka Alarm'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.text('Misi 20 Langkah'), findsOneWidget);
+
+    final stepBtn = find.byKey(const Key('btn_simulate_step'));
+    await tester.scrollUntilVisible(stepBtn, 120);
+    for (var i = 0; i < 20; i++) {
+      await tester.tap(stepBtn);
+      await tester.pump();
+    }
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(AppController.instance.alarmState.ringing, isFalse);
+    expect(AppController.instance.profile.totalXp, xpBefore + 25);
+    expect(find.text('Misi 20 Langkah'), findsNothing);
+  });
+
+  testWidgets(
+      'TC-UI-06: Generator 7 Malam Contoh membuka Analisis Tren Sirkadian penuh & Komposisi 4 Pilar di Insights',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.runAsync(() async {
+      await AppController.instance.updateProfile(
+        const UserProfile(onboardingCompleted: true),
+      );
+      await AppController.instance.generateDemo();
+    });
+
+    await tester.pumpWidget(wrap(const HomeShell()));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 120)));
+    await tester.pump();
+
+    // Buka tab Insights
+    await tester.tap(find.byKey(const Key('nav_report')));
+    await tester.pump();
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 500)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.pump();
+
+    expect(find.text('Ritme Sirkadian 7 Hari'), findsOneWidget);
+    expect(find.text('Komposisi Skor Tidur'), findsOneWidget);
+    expect(find.byKey(const Key('avg_score')), findsOneWidget);
+    expect(find.byKey(const Key('avg_tst')), findsOneWidget);
   });
 }
