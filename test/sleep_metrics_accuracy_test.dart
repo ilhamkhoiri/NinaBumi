@@ -228,5 +228,76 @@ void main() {
       expect(r.pctOfSleep(0), 0.0);
       expect(r.score, 0);
     });
+
+    test(
+        'TC-METRIC-11: Data sinkronisasi Smartwatch (Health Connect SyncedStageBlock) menghasilkan durasi Deep/REM/Light/Awake & efisiensi presisi',
+        () {
+      final start = DateTime(2026, 12, 16, 22, 45);
+      final end = DateTime(2026, 12, 17, 6, 45); // 480 menit (8 jam)
+      final syncedSession = SleepSession(
+        id: 'hc_smartwatch_01',
+        start: start,
+        end: end,
+        sourceDevice: 'Samsung Health (Health Connect)',
+        syncedStages: [
+          // 15m awake latency
+          SyncedStageBlock(
+            stage: SleepStage.awake,
+            startTime: start,
+            endTime: start.add(const Duration(minutes: 15)),
+          ),
+          // 105m light
+          SyncedStageBlock(
+            stage: SleepStage.light,
+            startTime: start.add(const Duration(minutes: 15)),
+            endTime: start.add(const Duration(minutes: 120)),
+          ),
+          // 120m deep
+          SyncedStageBlock(
+            stage: SleepStage.deep,
+            startTime: start.add(const Duration(minutes: 120)),
+            endTime: start.add(const Duration(minutes: 240)),
+          ),
+          // 110m REM
+          SyncedStageBlock(
+            stage: SleepStage.rem,
+            startTime: start.add(const Duration(minutes: 240)),
+            endTime: start.add(const Duration(minutes: 350)),
+          ),
+          // 10m WASO (terbangun tengah malam)
+          SyncedStageBlock(
+            stage: SleepStage.awake,
+            startTime: start.add(const Duration(minutes: 350)),
+            endTime: start.add(const Duration(minutes: 360)),
+          ),
+          // 120m light
+          SyncedStageBlock(
+            stage: SleepStage.light,
+            startTime: start.add(const Duration(minutes: 360)),
+            endTime: end,
+          ),
+        ],
+      );
+
+      final r = SleepAnalyzer.analyze(
+        start: start,
+        end: end,
+        samples: const [],
+        sessionMeta: syncedSession,
+        profile: const UserProfile(bedtimeHour: 22, bedtimeMinute: 45),
+      );
+
+      expect(r.timeInBedMinutes, 480);
+      expect(r.sleepLatencyMinutes, 15);
+      expect(r.wasoMinutes, 10);
+      expect(r.awakenings, 1);
+      expect(r.awakeMinutes, 25);
+      expect(r.deepMinutes, 120);
+      expect(r.remMinutes, 110);
+      expect(r.lightMinutes, 225);
+      expect(r.totalSleepMinutes, 455);
+      expect(r.efficiency, closeTo(455 / 480 * 100, 0.05));
+      expect(r.score, greaterThanOrEqualTo(85));
+    });
   });
 }

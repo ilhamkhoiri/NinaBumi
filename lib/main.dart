@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import 'screens/alarm_ring_screen.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_shell.dart';
-import 'screens/onboarding_screen.dart';
 import 'services/app_controller.dart';
 import 'services/notification_service.dart';
 import 'services/sleep_tracking_service.dart';
+import 'services/supabase_service.dart';
 import 'theme/app_theme.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -20,6 +21,7 @@ Future<void> main() async {
       AppController.instance.checkAlarm();
     }
   });
+  await SupabaseService.instance.init();
   await AppController.instance.init();
   runApp(const NinabumiApp());
 }
@@ -78,9 +80,8 @@ class _NinabumiAppState extends State<NinabumiApp> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: AppController.instance,
       builder: (context, _) {
-        final onboarded = AppController.instance.profile.onboardingCompleted;
-        if (!onboarded) {
-          return OnboardingScreen(onFinished: () {});
+        if (!AppController.instance.canAccessApp) {
+          return const AuthScreen();
         }
         return const HomeShell();
       },

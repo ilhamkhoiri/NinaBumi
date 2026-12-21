@@ -6,6 +6,7 @@ import '../models/sleep_models.dart';
 import '../services/app_controller.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'auth_screen.dart';
 import 'session_detail_screen.dart';
 
 /// Halaman Diary Tidur Harian & Riwayat Jurnal (sesuai desain sleep_diary & riwayat_arsip_jurnal_tidur).
@@ -66,6 +67,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
   }
 
   Future<void> _saveDiary() async {
+    if (c.isGuest) {
+      await showGuestUpgradeDialog(
+        context,
+        featureName: 'Simpan Jurnal Tidur Pribadi',
+        onOpenAuth: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
+        ),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final wakeDate = _selectedDate;

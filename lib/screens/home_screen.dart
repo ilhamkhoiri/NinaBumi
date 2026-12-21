@@ -9,6 +9,7 @@ import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'alarm_screen.dart';
+import 'auth_screen.dart';
 import 'breathing_screen.dart';
 import 'session_detail_screen.dart';
 import 'streak_calendar_screen.dart';
@@ -45,6 +46,16 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _startSleep() async {
+    if (c.isGuest) {
+      await showGuestUpgradeDialog(
+        context,
+        featureName: 'Rekam Siklus Tidur Pribadi',
+        onOpenAuth: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AuthScreen()),
+        ),
+      );
+      return;
+    }
     setState(() => _starting = true);
     try {
       if (c.active == null) await c.startTracking();
@@ -86,6 +97,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 92),
                     children: [
+                      // 0. Banner Mode Tamu (jika masuk tanpa email)
+                      if (c.isGuest) ...[
+                        GlassCard(
+                          key: const Key('banner_guest_mode'),
+                          borderColor:
+                              NbColors.statusFair.withValues(alpha: 0.5),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 11),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const AuthScreen()),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(Icons.explore_outlined,
+                                  size: 18, color: NbColors.statusFair),
+                              SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Mode Tamu — Daftar / Masuk email untuk sinkronisasi Smartwatch & Cloud',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: NbColors.warmCream,
+                                  ),
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded,
+                                  size: 18, color: NbColors.statusFair),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
+
                       // 1. Circadian Status Chip + Current Time
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -185,6 +230,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                       // 3. Perekam Siklus Tidur Latar Belakang CTA (Background Service Persistence)
                       _buildBackgroundTrackerCard(),
+                      const SizedBox(height: 12),
+
+                      // 3b. Sinkronisasi Smartwatch General (Android Health Connect)
+                      _buildSmartwatchSyncCard(),
                       const SizedBox(height: 22),
 
                       // 4. Pintasan Malam (2x2 Grid)
@@ -687,6 +736,87 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _buildSmartwatchSyncCard() {
+    final locked = c.isGuest;
+    return GlassCard(
+      key: const Key('btn_sync_smartwatch'),
+      padding: const EdgeInsets.all(15),
+      onTap: c.syncingSmartwatch
+          ? null
+          : () async {
+              if (locked) {
+                await showGuestUpgradeDialog(
+                  context,
+                  featureName: 'Sinkronisasi Smartwatch (Health Connect)',
+                  onOpenAuth: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const AuthScreen()),
+                  ),
+                );
+                return;
+              }
+              final res = await c.syncSmartwatch();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(res.message)));
+            },
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(13),
+              color: NbColors.surfaceHighest,
+            ),
+            child: c.syncingSmartwatch
+                ? const Padding(
+                    padding: EdgeInsets.all(11),
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    locked ? Icons.lock_outline_rounded : Icons.watch_rounded,
+                    color: locked ? NbColors.statusFair : NbColors.tertiary,
+                    size: 22,
+                  ),
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sinkronkan Smartwatch',
+                  style: NbTheme.heading(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  locked
+                      ? 'Login email untuk sinkronisasi Health Connect (REM/Deep)'
+                      : (c.lastSyncDevice != null
+                          ? 'Terakhir dari ${c.lastSyncDevice} • Ketuk sinkron ulang'
+                          : 'Samsung, Mi Fitness, Zepp, Fitbit, Garmin via Health Connect'),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: NbColors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            locked ? Icons.chevron_right_rounded : Icons.sync_rounded,
+            color: NbColors.tertiary,
+            size: 20,
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildShortcutsGrid() {
     final alarmLabel = c.alarm.enabled
         ? 'Pintar: ${hhmmFromParts(c.alarm.hour, c.alarm.minute)} WIB'
@@ -807,31 +937,38 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: NbColors.surfaceHighest,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome, size: 13, color: NbColors.primary),
-                    SizedBox(width: 5),
-                    Text(
-                      'INSIGHT TIDUR MALAM INI',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: NbColors.primary,
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: NbColors.surfaceHighest,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.auto_awesome,
+                          size: 13, color: NbColors.primary),
+                      SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          'INSIGHT TIDUR MALAM INI',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: NbColors.primary,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               const Text(
                 'Ninabumi AI',
                 style: TextStyle(
@@ -852,23 +989,30 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.lightbulb_outline_rounded,
-                      size: 15, color: NbColors.statusFair),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Target malam ini: tidur pkl $targetBed',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      color: NbColors.onSurfaceVariant,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(Icons.lightbulb_outline_rounded,
+                        size: 15, color: NbColors.statusFair),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Target malam ini: tidur pkl $targetBed',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: NbColors.onSurfaceVariant,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               const Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'Pelajari',
@@ -984,13 +1128,17 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '🔥 Konsistensi Minggu Ini: ${c.completed.take(7).length} Catatan',
-                      style: const TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w600),
+                    Expanded(
+                      child: Text(
+                        '🔥 Konsistensi Minggu Ini: ${c.completed.take(7).length} Catatan',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       'Streak ${c.profile.currentStreak} Hari! >',
                       style: const TextStyle(

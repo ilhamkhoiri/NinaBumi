@@ -487,6 +487,10 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               ),
               const SizedBox(height: 10),
               _telemetryRow(
+                'Sumber Data Tidur',
+                s.sourceDevice,
+              ),
+              _telemetryRow(
                 'Cakupan Rekaman Latar Belakang',
                 '${r.coverage.toStringAsFixed(0)}% (${r.recordedMinutes}/${r.timeInBedMinutes} mnt)',
               ),

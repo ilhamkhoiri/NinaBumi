@@ -172,6 +172,13 @@ class GlassCard extends StatelessWidget {
             : Padding(padding: padding, child: child),
       ),
     );
+    final k = key;
+    if (k is ValueKey<String>) {
+      return Semantics(
+        identifier: k.value,
+        child: box,
+      );
+    }
     return box;
   }
 }
@@ -678,3 +685,49 @@ String formatDate(DateTime t) =>
     '${_hari[t.weekday - 1]}, ${t.day} ${_bulan[t.month - 1]} ${t.year}';
 
 String formatShortDate(DateTime t) => '${t.day} ${_bulan[t.month - 1]}';
+
+/// Dialog ajakan membuat/masuk akun saat Mode Tamu mencoba fitur terkunci.
+Future<void> showGuestUpgradeDialog(
+  BuildContext context, {
+  required String featureName,
+  required VoidCallback onOpenAuth,
+}) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      backgroundColor: NbColors.surfaceContainer,
+      title: const Row(
+        children: [
+          Icon(Icons.lock_outline_rounded, color: NbColors.primary),
+          SizedBox(width: 10),
+          Expanded(child: Text('Fitur Akun Terverifikasi')),
+        ],
+      ),
+      content: Text(
+        'Anda sedang berada di Mode Tamu. Buat akun atau masuk dengan email (verifikasi Gmail) untuk membuka "$featureName" dan menyinkronkan data tidur ke cloud pribadi Anda.',
+        style: const TextStyle(fontSize: 13, height: 1.45),
+      ),
+      actions: [
+        Semantics(
+          identifier: 'btn_guest_later',
+          child: TextButton(
+            key: const Key('btn_guest_later'),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Nanti Saja'),
+          ),
+        ),
+        Semantics(
+          identifier: 'btn_guest_upgrade_auth',
+          child: FilledButton(
+            key: const Key('btn_guest_upgrade_auth'),
+            onPressed: () {
+              Navigator.pop(ctx);
+              onOpenAuth();
+            },
+            child: const Text('Daftar / Masuk'),
+          ),
+        ),
+      ],
+    ),
+  );
+}

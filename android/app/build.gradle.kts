@@ -16,7 +16,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.bitforge.ninabumi"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = "27.0.12077973"
 
     compileOptions {
@@ -30,8 +30,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.bitforge.ninabumi"
-        minSdk = 24
+        applicationId = "com.ti23a2.Ninabumi"
+        minSdk = 26
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName

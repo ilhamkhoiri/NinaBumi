@@ -223,6 +223,87 @@ class SleepAnalyzer {
       profile?.bedtimeMinute ?? 0,
     );
 
+    // Mode Smartwatch (Health Connect / Supabase): gunakan blok tahapan tidur asli
+    if (sessionMeta != null && sessionMeta.syncedStages.isNotEmpty && total > 0) {
+      final stages = List<SleepStage>.filled(total, SleepStage.light);
+      for (final block in sessionMeta.syncedStages) {
+        final sIdx =
+            _floorMinute(block.startTime).difference(startFloor).inMinutes;
+        final eIdx =
+            _floorMinute(block.endTime).difference(startFloor).inMinutes;
+        for (var i = math.max(0, sIdx); i < math.min(total, eIdx); i++) {
+          stages[i] = block.stage;
+        }
+      }
+      var awake = 0, light = 0, deep = 0, rem = 0;
+      for (final st in stages) {
+        switch (st) {
+          case SleepStage.awake:
+            awake++;
+          case SleepStage.light:
+            light++;
+          case SleepStage.deep:
+            deep++;
+          case SleepStage.rem:
+            rem++;
+        }
+      }
+      final tst = light + deep + rem;
+      int? onset;
+      for (var i = 0; i < total; i++) {
+        if (stages[i] != SleepStage.awake) {
+          onset = i;
+          break;
+        }
+      }
+      var awakenings = 0;
+      var waso = 0;
+      if (onset != null) {
+        var inAwake = false;
+        for (var i = onset; i < total; i++) {
+          if (stages[i] == SleepStage.awake) {
+            waso++;
+            if (!inAwake) {
+              awakenings++;
+              inAwake = true;
+            }
+          } else {
+            inAwake = false;
+          }
+        }
+      }
+      final latency = onset ?? 0;
+      final eff = total == 0 ? 0.0 : tst / total * 100;
+      final pillars = computePillars(
+        totalSleepMinutes: tst,
+        targetMinutes: targetMins,
+        bedtimeDeviationMins: deviation,
+        subjectiveQualityRating: sessionMeta.qualityRating,
+        awakenings: awakenings,
+        sensorEfficiency: eff,
+      );
+      return SleepReport(
+        start: startFloor,
+        end: end,
+        stages: stages,
+        timeInBedMinutes: total,
+        recordedMinutes: total,
+        sleepOnsetMinute: onset,
+        sleepLatencyMinutes: latency,
+        totalSleepMinutes: tst,
+        wasoMinutes: waso,
+        awakenings: awakenings,
+        awakeMinutes: awake,
+        lightMinutes: light,
+        deepMinutes: deep,
+        remMinutes: rem,
+        efficiency: eff,
+        score: pillars.weightedTotal,
+        estimatedCycles: math.max(1, tst ~/ 90),
+        pillars: pillars,
+      );
+    }
+
     // Mode Entri Jurnal Manual (tanpa sampel sensor latar belakang):
     if (samples.isEmpty && (sessionMeta?.isManualEntry ?? false) && total > 0) {
       final manualAwake = (sessionMeta?.manualAwakenings ?? 0);

@@ -1,0 +1,94 @@
+appId: com.ti23a2.Ninabumi
+name: Ninabumi - Auth Supabase, Mode Tamu & Kunci Sinkronisasi Smartwatch
+---
+- launchApp:
+    clearState: true
+
+# 1. Verifikasi layar awal Autentikasi Supabase (Daftar / Masuk / Mode Tamu)
+- extendedWaitUntil:
+    visible: "(?s).*Buat Akun Ninabumi.*"
+    timeout: 15000
+
+- tapOn:
+    text: "Masuk"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "(?s).*Selamat Datang Kembali.*"
+    timeout: 8000
+
+- tapOn:
+    text: "Daftar Akun"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "(?s).*Buat Akun Ninabumi.*"
+    timeout: 8000
+
+# 2. Masuk melalui Mode Tamu (Fitur Terbatas)
+- scrollUntilVisible:
+    element: "(?s).*Lanjutkan sebagai Tamu.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*Lanjutkan sebagai Tamu.*"
+    retryTapIfNoChange: false
+
+# 3. Verifikasi Beranda telah terbuka penuh
+- extendedWaitUntil:
+    visible: "(?s).*RITME CIRCADIAN SIAP.*"
+    timeout: 15000
+- assertVisible: "(?s).*Mode Tamu — Daftar / Masuk email.*"
+
+# 4. Verifikasi Fitur Sinkronisasi Smartwatch terkunci di Mode Tamu
+- scrollUntilVisible:
+    element: "(?s).*Sinkronkan Smartwatch.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*Sinkronkan Smartwatch.*"
+    retryTapIfNoChange: false
+
+- extendedWaitUntil:
+    visible: "(?s).*Fitur Akun Terverifikasi.*"
+    timeout: 8000
+- assertVisible: "(?s).*Daftar / Masuk.*"
+
+# Penting: retryTapIfNoChange: false mencegah ketukan kedua menembus ke kartu Skor Tidur di belakang dialog
+- tapOn:
+    text: "(?s).*Nanti Saja.*"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+
+# 5. Verifikasi Pintasan Malam tampil di Beranda
+- scrollUntilVisible:
+    element: "(?s).*Pintasan Malam.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- assertVisible: "(?s).*Pintasan Malam.*"
+
+# 6. Verifikasi Navigasi Tab Sounds & Profil
+- tapOn:
+    text: "(?s).*Sounds.*"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "(?s).*Katalog Suara Lelap.*"
+    timeout: 8000
+
+- tapOn:
+    text: "(?s).*Profil.*"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: "(?s).*Buat Akun / Masuk dengan Email.*"
+    timeout: 8000
+
+# 7. Verifikasi tombol Buat Akun / Masuk dari Profil membuka layar Auth Supabase
+- tapOn:
+    text: "(?s).*Buat Akun / Masuk dengan Email.*"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "(?s).*Buat Akun Ninabumi.*"
+    timeout: 8000

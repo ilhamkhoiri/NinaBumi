@@ -1,0 +1,92 @@
+appId: com.ti23a2.Ninabumi
+name: Ninabumi - Penjadwalan Alarm Pintar & Penyelesaian Misi Bangun 20 Langkah
+---
+- launchApp:
+    clearState: true
+
+# 1. Masuk melalui Mode Tamu (Alarm Pintar terbuka penuh)
+- extendedWaitUntil:
+    visible: "(?s).*Buat Akun Ninabumi.*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "(?s).*Lanjutkan sebagai Tamu.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*Lanjutkan sebagai Tamu.*"
+    retryTapIfNoChange: false
+
+# Tunggu Beranda selesai memuat data pratinjau
+- extendedWaitUntil:
+    visible: "(?s).*RITME CIRCADIAN SIAP.*"
+    timeout: 15000
+
+# 2. Scroll ke Pintasan Malam & buka Pasang Alarm
+- scrollUntilVisible:
+    element: "(?s).*Pasang Alarm.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*Pasang Alarm.*"
+    retryTapIfNoChange: false
+
+- extendedWaitUntil:
+    visible: "(?s).*Jendela Bangun Pintar.*"
+    timeout: 10000
+
+# 3. Ubah Jendela Bangun Pintar ke 30 mnt
+- scrollUntilVisible:
+    element: "(?s).*30 mnt.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*30 mnt.*"
+    retryTapIfNoChange: false
+
+# 4. Pilih Misi Bangun "20 Langkah" (retryTapIfNoChange: false agar tidak ter-toggle dua kali menjadi Alarm Lembut)
+- scrollUntilVisible:
+    element: "(?s).*20 Langkah.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*20 Langkah.*"
+    retryTapIfNoChange: false
+- waitForAnimationToEnd
+
+# 5. Uji Suara & Coba Misi Bangun, lalu selesaikan 20 langkah hingga alarm otomatis mati
+- scrollUntilVisible:
+    element: "(?s).*Uji Suara & Coba Misi.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+- tapOn:
+    text: "(?s).*Uji Suara & Coba Misi.*"
+    retryTapIfNoChange: false
+
+- extendedWaitUntil:
+    visible: "(?s).*Misi 20 Langkah.*"
+    timeout: 10000
+
+- scrollUntilVisible:
+    element: "(?s).*Simulasi Langkah.*"
+    direction: DOWN
+    speed: 25
+    visibilityPercentage: 50
+
+- repeat:
+    while:
+      visible: "(?s).*Simulasi Langkah.*"
+    commands:
+      - tapOn:
+          text: "(?s).*Simulasi Langkah.*"
+          retryTapIfNoChange: false
+          optional: true
+
+# 6. Pastikan alarm berhasil dimatikan dan kembali ke halaman Alarm Pintar
+- extendedWaitUntil:
+    visible: "(?s).*Uji Suara & Coba Misi.*"
+    timeout: 10000

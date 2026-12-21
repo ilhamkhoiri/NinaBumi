@@ -155,6 +155,43 @@ class Storage {
     if (f.existsSync()) await f.delete();
   }
 
+  /// Hapus seluruh sesi lokal & sampel sensor (digunakan saat logout akun
+  /// agar data antar akun pengguna tetap terisolasi).
+  static Future<void> clearSessions() async {
+    final list = await loadSessions();
+    for (final s in list) {
+      final f = await samplesFile(s.id);
+      if (f.existsSync()) {
+        if (_testOverride != null) {
+          f.deleteSync();
+        } else {
+          await f.delete();
+        }
+      }
+    }
+    await _saveSessions(const []);
+  }
+
+  /// Hapus hanya sesi pratinjau/simulasi (`isDemo == true`) saat pengguna
+  /// beralih dari Mode Tamu ke akun Supabase terverifikasi.
+  static Future<void> removeDemoSessions() async {
+    final list = await loadSessions();
+    final demos = list.where((e) => e.isDemo).toList();
+    if (demos.isEmpty) return;
+    for (final d in demos) {
+      final f = await samplesFile(d.id);
+      if (f.existsSync()) {
+        if (_testOverride != null) {
+          f.deleteSync();
+        } else {
+          await f.delete();
+        }
+      }
+    }
+    list.removeWhere((e) => e.isDemo);
+    await _saveSessions(list);
+  }
+
   static Future<void> clearAll() async {
     final dir = await root();
     if (dir.existsSync()) await dir.delete(recursive: true);
@@ -186,10 +223,12 @@ class Storage {
   static Future<void> writeSamples(
       String sessionId, List<SleepSample> samples) async {
     final f = await samplesFile(sessionId);
-    await f.writeAsString(
-      samples.map((e) => e.toLine()).join('\n'),
-      flush: true,
-    );
+    final content = samples.map((e) => e.toLine()).join('\n');
+    if (_testOverride != null) {
+      f.writeAsStringSync(content, flush: true);
+    } else {
+      await f.writeAsString(content, flush: true);
+    }
   }
 
   static Future<List<SleepSample>> loadSamples(String sessionId) async {

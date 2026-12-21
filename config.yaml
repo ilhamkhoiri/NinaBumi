@@ -1,0 +1,2 @@
+flows:
+  - ".maestro/*_flow.yaml"

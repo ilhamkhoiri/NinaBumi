@@ -4,17 +4,23 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/demo_data.dart';
 import '../core/sleep_analyzer.dart';
 import '../core/smart_alarm_logic.dart';
 import '../models/sleep_models.dart';
+import 'health_sync_service.dart';
 import 'notification_service.dart';
 import 'sleep_tracking_service.dart';
 import 'sound_service.dart';
 import 'storage.dart';
+import 'supabase_service.dart';
 
 /// State global aplikasi Ninabumi (UI isolate).
+/// Menggabungkan penyimpanan lokal (offline-first & foreground service),
+/// Supabase Cloud (Auth Verifikasi Email + Database per akun), dan
+/// Android Health Connect (Sinkronisasi Smartwatch).
 class AppController extends ChangeNotifier {
   AppController._();
   static final AppController instance = AppController._();
@@ -25,6 +31,10 @@ class AppController extends ChangeNotifier {
   List<SleepSession> sessions = [];
   SleepSession? active;
   bool serviceRunning = false;
+  bool syncingSmartwatch = false;
+  bool syncingCloud = false;
+  DateTime? lastSmartwatchSync;
+  String? lastSyncDevice;
 
   /// Data live dari foreground service.
   double liveActivity = 0;
@@ -34,20 +44,55 @@ class AppController extends ChangeNotifier {
   VoidCallback? onAlarmRinging;
 
   Timer? _ticker;
+  StreamSubscription<AuthState>? _authSub;
   final Map<String, SleepReport> _reportCache = {};
+
+  bool get isAuthenticated => SupabaseService.instance.isLoggedIn;
+  bool get isGuest => !isAuthenticated && profile.isGuest;
+  bool get canAccessApp =>
+      isAuthenticated || profile.isGuest || profile.onboardingCompleted;
 
   Future<void> init() async {
     FlutterForegroundTask.addTaskDataCallback(_onTaskData);
     await SoundService.instance.init();
     await refresh();
+
+    // Pantau perubahan status login (termasuk deep link verifikasi email dari Gmail)
+    _authSub?.cancel();
+    _authSub = SupabaseService.instance.authStateChanges?.listen((event) async {
+      if (event.event == AuthChangeEvent.signedIn ||
+          event.event == AuthChangeEvent.tokenRefreshed ||
+          event.event == AuthChangeEvent.userUpdated) {
+        await SupabaseService.instance.clearGuestMode();
+        await syncFromCloud();
+      } else if (event.event == AuthChangeEvent.signedOut) {
+        await refresh();
+      }
+    });
+
+    if (isAuthenticated) {
+      await syncFromCloud();
+    } else if (await SupabaseService.instance.isGuestMode()) {
+      if (!profile.isGuest || !profile.onboardingCompleted) {
+        profile = profile.copyWith(
+          name: 'Tamu Ninabumi',
+          email: 'mode.tamu@ninabumi.id',
+          isGuest: true,
+          onboardingCompleted: true,
+        );
+        await Storage.saveProfile(profile);
+        notifyListeners();
+      }
+    }
+
     _ensureAlarmTargetScheduled();
     _ticker = Timer.periodic(const Duration(seconds: 10), (_) => checkAlarm());
   }
 
   Future<void> _ensureAlarmTargetScheduled() async {
     if (alarm.enabled && alarmState.nextTarget == null) {
-      final target =
-          SmartAlarmLogic.nextAlarmTime(DateTime.now(), alarm.hour, alarm.minute);
+      final target = SmartAlarmLogic.nextAlarmTime(
+          DateTime.now(), alarm.hour, alarm.minute);
       await _scheduleTarget(target, snooze: false);
     }
   }
@@ -55,6 +100,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _ticker?.cancel();
+    _authSub?.cancel();
     FlutterForegroundTask.removeTaskDataCallback(_onTaskData);
     super.dispose();
   }
@@ -109,12 +155,123 @@ class AppController extends ChangeNotifier {
     }
   }
 
+  // ---------------- Auth, Mode Tamu & Sinkronisasi Supabase ----------------
+
+  Future<void> enterGuestMode() async {
+    await SupabaseService.instance.enterGuestMode();
+    profile = profile.copyWith(
+      name: 'Tamu Ninabumi',
+      email: 'mode.tamu@ninabumi.id',
+      isGuest: true,
+      onboardingCompleted: true,
+    );
+    await Storage.saveProfile(profile);
+    // Sediakan data pratinjau agar tamu bisa melihat contoh arsitektur tidur
+    if (completed.isEmpty) {
+      await generateDemo();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  Future<void> signOut() async {
+    await SoundService.instance.stop();
+    await SupabaseService.instance.signOut();
+    await Storage.clearSessions();
+    sessions = [];
+    active = null;
+    lastSmartwatchSync = null;
+    lastSyncDevice = null;
+    profile = const UserProfile(
+      isGuest: false,
+      onboardingCompleted: false,
+    );
+    await Storage.saveProfile(profile);
+    _reportCache.clear();
+    notifyListeners();
+  }
+
+  /// Tarik profil & riwayat tidur milik akun user dari Supabase Cloud,
+  /// serta bersihkan data dummy Mode Tamu agar akun user 100% murni.
+  Future<void> syncFromCloud() async {
+    if (!isAuthenticated) return;
+    syncingCloud = true;
+    notifyListeners();
+    try {
+      await SupabaseService.instance.clearGuestMode();
+      await Storage.removeDemoSessions();
+
+      final cloudProfile = await SupabaseService.instance.fetchProfile(profile);
+      if (cloudProfile != null) {
+        profile = cloudProfile;
+        await Storage.saveProfile(profile);
+        await SupabaseService.instance.syncProfile(profile);
+      }
+
+      final cloudSessions =
+          await SupabaseService.instance.fetchUserSleepSessions();
+      final cloudIds = cloudSessions.map((e) => e.id).toSet();
+
+      // Unggah sesi asli lokal (non-demo, sudah selesai) yang belum ada di cloud
+      final localReal = (await Storage.loadSessions())
+          .where((s) => !s.isDemo && !s.isActive && !cloudIds.contains(s.id))
+          .toList();
+      for (final ls in localReal) {
+        final rep = await reportFor(ls);
+        await SupabaseService.instance.upsertSleepSession(ls, rep);
+      }
+
+      for (final cs in cloudSessions) {
+        await Storage.upsertSession(cs);
+      }
+      _reportCache.clear();
+      await refresh();
+    } finally {
+      syncingCloud = false;
+      notifyListeners();
+    }
+  }
+
+  /// Sinkronkan data tidur (REM, Deep, Light, Awake) dari Smartwatch
+  /// via Android Health Connect lalu simpan ke lokal & Supabase Cloud.
+  Future<HealthSyncResult> syncSmartwatch() async {
+    if (isGuest) {
+      return const HealthSyncResult(
+        success: false,
+        message:
+            'Sinkronisasi Smartwatch memerlukan akun email terverifikasi agar data tersimpan ke akun pribadi Anda.',
+      );
+    }
+    syncingSmartwatch = true;
+    notifyListeners();
+    try {
+      final res = await HealthSyncService.instance.fetchLatestSleepSession();
+      if (res.success && res.summary != null) {
+        final session = res.summary!.toSleepSession();
+        await Storage.upsertSession(session);
+        _reportCache.remove(session.id);
+        final report = await reportFor(session);
+        await SupabaseService.instance.upsertSleepSession(session, report);
+        lastSmartwatchSync = DateTime.now();
+        lastSyncDevice = res.summary!.sourceDevice;
+        await refresh();
+      }
+      return res;
+    } finally {
+      syncingSmartwatch = false;
+      notifyListeners();
+    }
+  }
+
   // ---------------- Profil, Onboarding & Gamifikasi ----------------
 
   Future<void> updateProfile(UserProfile next) async {
     profile = next;
     await Storage.saveProfile(profile);
     _reportCache.clear();
+    if (isAuthenticated) {
+      await SupabaseService.instance.syncProfile(profile);
+    }
     notifyListeners();
   }
 
@@ -138,6 +295,10 @@ class AppController extends ChangeNotifier {
     final targetMins =
         SleepAnalyzer.calculateCrossMidnightDurationMinutes(bedDt, wakeDt);
 
+    if (isGuest) {
+      await SupabaseService.instance.enterGuestMode();
+    }
+
     profile = profile.copyWith(
       name: name.trim().isEmpty ? 'Sahabat Bumi' : name.trim(),
       email: email ?? profile.email,
@@ -157,6 +318,9 @@ class AppController extends ChangeNotifier {
       longestStreak: math.max(1, profile.longestStreak),
     );
     await Storage.saveProfile(profile);
+    if (isAuthenticated) {
+      await SupabaseService.instance.syncProfile(profile);
+    }
 
     await saveAlarm(
       alarm.copyWith(
@@ -170,7 +334,6 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tandai misi harian selesai & berikan XP tanpa duplikasi (PRD Acceptance Criteria).
   Future<int> completeMission(String missionId, {int xpReward = 15}) async {
     final today = _todayKey();
     final list = profile.lastMissionDate == today
@@ -185,6 +348,9 @@ class AppController extends ChangeNotifier {
       totalXp: profile.totalXp + xpReward,
     );
     await Storage.saveProfile(profile);
+    if (isAuthenticated) {
+      await SupabaseService.instance.syncProfile(profile);
+    }
     notifyListeners();
     return xpReward;
   }
@@ -202,6 +368,9 @@ class AppController extends ChangeNotifier {
       longestStreak: longest,
     );
     await Storage.saveProfile(profile);
+    if (isAuthenticated) {
+      await SupabaseService.instance.syncProfile(profile);
+    }
     notifyListeners();
   }
 
@@ -215,8 +384,8 @@ class AppController extends ChangeNotifier {
   Future<void> saveAlarm(AlarmSettings s) async {
     alarm = s;
     await Storage.saveAlarm(s);
-    // Sinkronkan jam bangun profil
-    final bedDt = DateTime(2026, 1, 1, profile.bedtimeHour, profile.bedtimeMinute);
+    final bedDt =
+        DateTime(2026, 1, 1, profile.bedtimeHour, profile.bedtimeMinute);
     final wakeDt = DateTime(2026, 1, 1, s.hour, s.minute);
     final targetMins =
         SleepAnalyzer.calculateCrossMidnightDurationMinutes(bedDt, wakeDt);
@@ -255,7 +424,6 @@ class AppController extends ChangeNotifier {
     await NotificationService.scheduleAlarm(target);
   }
 
-  /// Picu simulasi alarm sekarang (untuk tombol "Uji Suara & Coba Misi Bangun").
   Future<void> triggerTestMissionNow() async {
     final now = DateTime.now();
     alarmState = AlarmState(
@@ -346,7 +514,6 @@ class AppController extends ChangeNotifier {
     liveMinutes.clear();
     active = await SleepTrackingController.start();
     serviceRunning = true;
-    // Cek misi tidur sebelum target (+30m toleransi)
     final now = DateTime.now();
     final dev = SleepAnalyzer.bedtimeDeviationMinutes(
         now, profile.bedtimeHour, profile.bedtimeMinute);
@@ -361,7 +528,13 @@ class AppController extends ChangeNotifier {
     active = null;
     serviceRunning = false;
     liveMinutes.clear();
-    if (s != null) _reportCache.remove(s.id);
+    if (s != null) {
+      _reportCache.remove(s.id);
+      if (isAuthenticated) {
+        final r = await reportFor(s);
+        await SupabaseService.instance.upsertSleepSession(s, r);
+      }
+    }
     await refresh();
     return s;
   }
@@ -420,6 +593,7 @@ class AppController extends ChangeNotifier {
         id: 'diary_${DateTime.now().millisecondsSinceEpoch}',
         start: sleepTime,
         end: actualEnd,
+        sourceDevice: 'Jurnal Tidur Manual',
         qualityRating: qualityRating,
         mood: mood,
         moodRating: qualityRating,
@@ -432,6 +606,10 @@ class AppController extends ChangeNotifier {
     }
 
     await Storage.upsertSession(session);
+    if (isAuthenticated) {
+      final report = await reportFor(session);
+      await SupabaseService.instance.upsertSleepSession(session, report);
+    }
     final gained = await completeMission('morning_diary', xpReward: 20);
     if (gained > 0) {
       await awardXp(0, incrementStreak: true);
@@ -447,6 +625,10 @@ class AppController extends ChangeNotifier {
       ..note = note.trim().isEmpty ? null : note.trim();
     _reportCache.remove(s.id);
     await Storage.upsertSession(s);
+    if (isAuthenticated) {
+      final report = await reportFor(s);
+      await SupabaseService.instance.upsertSleepSession(s, report);
+    }
     await completeMission('morning_diary', xpReward: 10);
     await refresh();
   }
@@ -454,12 +636,15 @@ class AppController extends ChangeNotifier {
   Future<void> deleteSession(SleepSession s) async {
     _reportCache.remove(s.id);
     await Storage.deleteSession(s.id);
+    if (isAuthenticated) {
+      await SupabaseService.instance.deleteSleepSession(s.id);
+    }
     await refresh();
   }
 
   Future<File> exportCsv() => Storage.exportSessionsCsv(sessions);
 
-  /// Buat 7 malam data contoh realistis untuk demo & pengujian laporan.
+  /// Buat 7 malam data contoh realistis untuk demo / Mode Tamu.
   Future<void> generateDemo() async {
     final now = DateTime.now();
     const demoNotes = [
@@ -504,6 +689,7 @@ class AppController extends ChangeNotifier {
         id: 'demo_${start.millisecondsSinceEpoch}',
         start: start,
         end: start.add(Duration(minutes: minutes)),
+        sourceDevice: 'Pratinjau Simulasi',
         isDemo: true,
         smartWakeTriggered: !isFridayLag && d.isOdd,
         qualityRating: isFridayLag ? 3 : (4 + (d % 2)),
@@ -532,6 +718,7 @@ class AppController extends ChangeNotifier {
   Future<void> clearAll() async {
     if (active != null) await stopTracking();
     await NotificationService.cancelAlarms();
+    await SupabaseService.instance.signOut();
     await Storage.clearAll();
     _reportCache.clear();
     await refresh();

@@ -4,10 +4,10 @@ import 'package:share_plus/share_plus.dart';
 import '../core/sleep_analyzer.dart';
 import '../models/sleep_models.dart';
 import '../services/app_controller.dart';
-import '../services/sound_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'alarm_screen.dart';
+import 'auth_screen.dart';
 import 'streak_calendar_screen.dart';
 
 /// Halaman Profil & Preferensi Tidur (sesuai desain profil_preferensi_tidur
@@ -268,7 +268,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               BorderRadius.circular(999),
                                         ),
                                         child: Text(
-                                          '🌙 ${p.levelTitle}',
+                                          c.isGuest
+                                              ? '🧭 Mode Tamu (Fitur Terbatas)'
+                                              : (c.isAuthenticated
+                                                  ? '☁️ Akun Terverifikasi • ${p.levelTitle}'
+                                                  : '🌙 ${p.levelTitle}'),
                                           style: const TextStyle(
                                             fontSize: 10.5,
                                             color: NbColors.primaryLight,
@@ -300,13 +304,146 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton.icon(
-                                onPressed: _editProfileDialog,
-                                icon: const Icon(Icons.edit_outlined, size: 16),
-                                label: const Text('Sunting Profil & Akun'),
+                            if (c.isGuest)
+                              SizedBox(
+                                width: double.infinity,
+                                child: FilledButton.icon(
+                                  key: const Key('btn_profile_login'),
+                                  onPressed: () => Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => const AuthScreen()),
+                                  ),
+                                  icon: const Icon(Icons.login_rounded,
+                                      size: 18),
+                                  label:
+                                      const Text('Buat Akun / Masuk dengan Email'),
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: _editProfileDialog,
+                                  icon:
+                                      const Icon(Icons.edit_outlined, size: 16),
+                                  label: const Text('Sunting Profil & Akun'),
+                                ),
                               ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
+                      // 1b. Koneksi Smartwatch (Health Connect) & Supabase Cloud
+                      _sectionHeader(
+                        icon: Icons.watch_rounded,
+                        title: 'Smartwatch & Cloud Sync',
+                        subtitle:
+                            'Sinkronisasi data REM/Deep dari smartwatch general & Supabase',
+                      ),
+                      const SizedBox(height: 10),
+                      GlassCard(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 6),
+                        child: Column(
+                          children: [
+                            ListTile(
+                              key: const Key('btn_profile_health_sync'),
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.watch_outlined,
+                                  color: NbColors.tertiary),
+                              title: const Text(
+                                'Hubungkan Smartwatch (Health Connect)',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                c.lastSyncDevice != null
+                                    ? 'Tersinkron dari ${c.lastSyncDevice}'
+                                    : 'Samsung Health, Mi Fitness, Zepp, Fitbit, Garmin',
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: NbColors.onSurfaceVariant),
+                              ),
+                              trailing: c.syncingSmartwatch
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.sync_rounded,
+                                      color: NbColors.tertiary),
+                              onTap: () async {
+                                if (c.isGuest) {
+                                  await showGuestUpgradeDialog(
+                                    context,
+                                    featureName:
+                                        'Sinkronisasi Smartwatch (Health Connect)',
+                                    onOpenAuth: () =>
+                                        Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) => const AuthScreen()),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                final res = await c.syncSmartwatch();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(res.message)),
+                                  );
+                                }
+                              },
+                            ),
+                            const Divider(
+                                height: 1, color: NbColors.glassBorder),
+                            ListTile(
+                              key: const Key('btn_profile_cloud_sync'),
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.cloud_sync_outlined,
+                                  color: NbColors.primary),
+                              title: const Text(
+                                'Sinkronkan Database Supabase',
+                                style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              subtitle: Text(
+                                c.isAuthenticated
+                                    ? 'Terhubung ke akun ${p.email}'
+                                    : 'Masuk dengan email terverifikasi untuk aktifkan',
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: NbColors.onSurfaceVariant),
+                              ),
+                              trailing: c.syncingCloud
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2),
+                                    )
+                                  : const Icon(Icons.chevron_right_rounded),
+                              onTap: () async {
+                                if (!c.isAuthenticated) {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                        builder: (_) => const AuthScreen()),
+                                  );
+                                  return;
+                                }
+                                await c.syncFromCloud();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                          'Data profil & tidur berhasil disinkronkan dari Supabase!'),
+                                    ),
+                                  );
+                                }
+                              },
                             ),
                           ],
                         ),
@@ -681,18 +818,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Reset / Logout & Delete Account (Play Store Data Deletion Requirement)
+                      // Logout / Keluar Akun (kembali ke AuthScreen)
                       OutlinedButton.icon(
+                        key: const Key('btn_profile_logout'),
                         onPressed: () async {
-                          await SoundService.instance.stop();
-                          await c.updateProfile(
-                              p.copyWith(onboardingCompleted: false));
+                          await c.signOut();
                         },
                         icon: const Icon(Icons.logout_rounded,
                             color: NbColors.statusAttention, size: 18),
-                        label: const Text(
-                          'Ulangi Onboarding / Keluar Akun',
-                          style: TextStyle(color: NbColors.statusAttention),
+                        label: Text(
+                          c.isGuest
+                              ? 'Keluar Mode Tamu -> Masuk Akun'
+                              : 'Keluar dari Akun',
+                          style:
+                              const TextStyle(color: NbColors.statusAttention),
                         ),
                       ),
                       const SizedBox(height: 8),

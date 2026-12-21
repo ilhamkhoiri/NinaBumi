@@ -265,6 +265,41 @@ class UserProfile {
       );
 }
 
+/// Blok tahapan tidur asli dari Smartwatch (Health Connect / Supabase).
+class SyncedStageBlock {
+  final SleepStage stage;
+  final DateTime startTime;
+  final DateTime endTime;
+
+  const SyncedStageBlock({
+    required this.stage,
+    required this.startTime,
+    required this.endTime,
+  });
+
+  int get durationMinutes =>
+      endTime.difference(startTime).inMinutes.clamp(0, 1440);
+
+  Map<String, dynamic> toJson() => {
+        'stage': stage.name,
+        'startTime': startTime.millisecondsSinceEpoch,
+        'endTime': endTime.millisecondsSinceEpoch,
+      };
+
+  static SleepStage parseStage(String name) => switch (name.toLowerCase()) {
+        'deep' => SleepStage.deep,
+        'rem' => SleepStage.rem,
+        'light' => SleepStage.light,
+        _ => SleepStage.awake,
+      };
+
+  factory SyncedStageBlock.fromJson(Map<String, dynamic> j) => SyncedStageBlock(
+        stage: parseStage((j['stage'] as String?) ?? 'light'),
+        startTime: DateTime.fromMillisecondsSinceEpoch(j['startTime'] as int),
+        endTime: DateTime.fromMillisecondsSinceEpoch(j['endTime'] as int),
+      );
+}
+
 /// Metadata sebuah sesi tidur / entri Jurnal Tidur.
 class SleepSession {
   final String id;
@@ -298,6 +333,12 @@ class SleepSession {
 
   String? note;
 
+  /// Sumber perangkat (mis. "Samsung Health", "Mi Fitness", "Ninabumi Sensor").
+  String sourceDevice;
+
+  /// Blok tahapan tidur asli dari Smartwatch / Health Connect (opsional).
+  List<SyncedStageBlock> syncedStages;
+
   /// Apakah entri berasal dari input jurnal manual (tanpa sensor) atau demo.
   bool isManualEntry;
   bool isDemo;
@@ -317,11 +358,15 @@ class SleepSession {
     this.manualAwakenings,
     List<String>? tags,
     this.note,
+    this.sourceDevice = 'Ninabumi Sensor',
+    List<SyncedStageBlock>? syncedStages,
     this.isManualEntry = false,
     this.isDemo = false,
-  }) : tags = tags ?? [];
+  })  : tags = tags ?? [],
+        syncedStages = syncedStages ?? [];
 
   bool get isActive => end == null;
+  bool get isFromSmartwatch => syncedStages.isNotEmpty;
 
   int get durationMinutes =>
       end == null ? 0 : end!.difference(start).inMinutes.clamp(0, 1440);
@@ -341,6 +386,8 @@ class SleepSession {
         'manualAwakenings': manualAwakenings,
         'tags': tags,
         'note': note,
+        'sourceDevice': sourceDevice,
+        'syncedStages': syncedStages.map((e) => e.toJson()).toList(),
         'isManualEntry': isManualEntry,
         'isDemo': isDemo,
       };
@@ -371,6 +418,12 @@ class SleepSession {
         manualAwakenings: j['manualAwakenings'] as int?,
         tags: (j['tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
         note: j['note'] as String?,
+        sourceDevice: (j['sourceDevice'] as String?) ?? 'Ninabumi Sensor',
+        syncedStages: (j['syncedStages'] as List?)
+                ?.map((e) =>
+                    SyncedStageBlock.fromJson(Map<String, dynamic>.from(e)))
+                .toList() ??
+            [],
         isManualEntry: (j['isManualEntry'] as bool?) ?? false,
         isDemo: (j['isDemo'] as bool?) ?? false,
       );

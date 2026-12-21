@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ninabumi/models/sleep_models.dart';
 import 'package:ninabumi/screens/alarm_ring_screen.dart';
 import 'package:ninabumi/screens/alarm_screen.dart';
+import 'package:ninabumi/screens/auth_screen.dart';
 import 'package:ninabumi/screens/home_shell.dart';
 import 'package:ninabumi/screens/onboarding_screen.dart';
 import 'package:ninabumi/services/app_controller.dart';
 import 'package:ninabumi/services/storage.dart';
 import 'package:ninabumi/theme/app_theme.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// ===========================================================================
 /// SUITE UJI 4: MOBILE UI, WIDGET & USER FLOW TESTING (NINABUMI)
@@ -25,6 +27,7 @@ void main() {
   late Directory tempDir;
 
   setUpAll(() {
+    SharedPreferences.setMockInitialValues({});
     // Mock MethodChannels untuk plugin native Android & Audioplayers agar non-blocking di VM test
     for (final chName in const [
       'flutter_foreground_task/methods',
@@ -379,5 +382,71 @@ void main() {
     expect(find.text('Komposisi Skor Tidur'), findsOneWidget);
     expect(find.byKey(const Key('avg_score')), findsOneWidget);
     expect(find.byKey(const Key('avg_tst')), findsOneWidget);
+  });
+
+  testWidgets(
+      'TC-UI-07: Layar AuthScreen (Daftar/Masuk/Mode Tamu) & pembatasan fitur Smartwatch di Mode Tamu',
+      (tester) async {
+    await initIsolatedStorage(tester);
+    addTearDown(() => cleanIsolatedStorage(tester));
+
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    var entered = false;
+    await tester.pumpWidget(
+      wrap(AuthScreen(onAuthenticated: () => entered = true)),
+    );
+    await tester.pump();
+
+    expect(find.text('Buat Akun Ninabumi'), findsOneWidget);
+
+    // Pindah ke tab Masuk
+    await tester.tap(find.byKey(const Key('tab_auth_login')));
+    await tester.pump();
+    expect(find.text('Selamat Datang Kembali'), findsOneWidget);
+
+    // Masuk lewat Mode Tamu
+    final guestBtn = find.byKey(const Key('btn_guest_mode'));
+    await tester.scrollUntilVisible(
+      guestBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(guestBtn);
+    await tester.pump();
+    await tester.tap(guestBtn);
+    await tester.pump();
+    for (var i = 0; i < 20 && !entered; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(entered, isTrue);
+    expect(AppController.instance.isGuest, isTrue);
+    expect(AppController.instance.completed.length, greaterThanOrEqualTo(7));
+
+    // Render HomeShell pada Mode Tamu & pastikan banner Mode Tamu muncul
+    await tester.pumpWidget(wrap(const HomeShell()));
+    await tester.pump();
+    expect(find.byKey(const Key('banner_guest_mode')), findsOneWidget);
+
+    // Tap tombol Sinkronisasi Smartwatch -> harus memunculkan dialog upgrade akun
+    final syncBtn = find.byKey(const Key('btn_sync_smartwatch'));
+    await tester.scrollUntilVisible(
+      syncBtn,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(syncBtn);
+    await tester.pump();
+    await tester.tap(syncBtn);
+    await tester.pump();
+    expect(find.text('Daftar / Masuk'), findsOneWidget);
   });
 }
