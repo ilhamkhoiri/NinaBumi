@@ -232,8 +232,24 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Sinkronkan data tidur (REM, Deep, Light, Awake) dari Smartwatch
-  /// via Android Health Connect lalu simpan ke lokal & Supabase Cloud.
+  /// Cari sesi tidur non-demo yang beririsan waktunya (>= 30 menit) di malam yang sama,
+  /// agar data Sensor HP, Smartwatch, dan Jurnal Pagi saling melengkapi (Fusi Hybrid).
+  Future<SleepSession?> _findOverlappingSession(
+      DateTime start, DateTime end) async {
+    final all = await Storage.loadSessions();
+    for (final s in all) {
+      if (s.isActive || s.isDemo || s.end == null) continue;
+      final overlapStart = start.isAfter(s.start) ? start : s.start;
+      final overlapEnd = end.isBefore(s.end!) ? end : s.end!;
+      final overlapMins = overlapEnd.difference(overlapStart).inMinutes;
+      if (overlapMins >= 30) return s;
+    }
+    return null;
+  }
+
+  /// Sinkronkan data tidur murni (REM, Deep, Light, Awake + HR) dari Smartwatch
+  /// via Android Health Connect. Jika malam itu pengguna juga merekam dengan
+  /// Sensor HP atau mengisi Jurnal Pagi, keduanya digabungkan (Fusi Hybrid).
   Future<HealthSyncResult> syncSmartwatch() async {
     if (isGuest) {
       return const HealthSyncResult(
@@ -247,14 +263,52 @@ class AppController extends ChangeNotifier {
     try {
       final res = await HealthSyncService.instance.fetchLatestSleepSession();
       if (res.success && res.summary != null) {
-        final session = res.summary!.toSleepSession();
-        await Storage.upsertSession(session);
-        _reportCache.remove(session.id);
-        final report = await reportFor(session);
-        await SupabaseService.instance.upsertSleepSession(session, report);
+        final sum = res.summary!;
+        final matched =
+            await _findOverlappingSession(sum.startTime, sum.endTime);
+
+        SleepSession targetSession;
+        String fusionNote = res.message;
+        if (matched != null) {
+          final wasSensor = !matched.isManualEntry;
+          final mergedTags = <String>{
+            ...matched.tags,
+            'Smartwatch: ${sum.sourceDevice}',
+            if (wasSensor) 'Fusi Sensor HP + Smartwatch',
+          }.toList();
+
+          targetSession = matched
+            ..start = sum.startTime
+            ..end = sum.endTime
+            ..syncedStages = sum.stages
+            ..avgHeartRateBpm = sum.avgHeartRateBpm ?? matched.avgHeartRateBpm
+            ..minHeartRateBpm = sum.minHeartRateBpm ?? matched.minHeartRateBpm
+            ..isManualEntry = false
+            ..sourceDevice = wasSensor
+                ? '${sum.sourceDevice} + Sensor HP'
+                : '${sum.sourceDevice} + Jurnal Pagi'
+            ..tags = mergedTags;
+
+          fusionNote = wasSensor
+              ? 'Fusi Hybrid berhasil! Tahap REM/Deep dari ${sum.sourceDevice} digabungkan dengan rekaman Sensor HP & Smart Alarm Anda.'
+              : 'Tahap REM/Deep dari ${sum.sourceDevice} berhasil melengkapi catatan Jurnal Pagi Anda!';
+        } else {
+          targetSession = sum.toSleepSession();
+        }
+
+        await Storage.upsertSession(targetSession);
+        _reportCache.remove(targetSession.id);
+        final report = await reportFor(targetSession);
+        await SupabaseService.instance
+            .upsertSleepSession(targetSession, report);
         lastSmartwatchSync = DateTime.now();
-        lastSyncDevice = res.summary!.sourceDevice;
+        lastSyncDevice = sum.sourceDevice;
         await refresh();
+        return HealthSyncResult(
+          success: true,
+          message: fusionNote,
+          summary: sum,
+        );
       }
       return res;
     } finally {
@@ -574,19 +628,23 @@ class AppController extends ChangeNotifier {
     }
 
     SleepSession session;
-    final existing =
-        existingId == null ? null : await Storage.getSession(existingId);
+    final existing = existingId != null
+        ? await Storage.getSession(existingId)
+        : await _findOverlappingSession(sleepTime, actualEnd);
     if (existing != null) {
+      // Jika malam tersebut sudah ada rekaman Sensor HP / Smartwatch, lengkapi
+      // catatan subjektif (mood, rating, energi, note) tanpa menghapus data sensor!
+      final keepSensorWindow = !existing.isManualEntry;
       session = existing
-        ..start = sleepTime
-        ..end = actualEnd
+        ..start = keepSensorWindow ? existing.start : sleepTime
+        ..end = keepSensorWindow ? (existing.end ?? actualEnd) : actualEnd
         ..qualityRating = qualityRating
         ..mood = mood
         ..moodRating = qualityRating
         ..energyLevel = energyLevel
         ..manualAwakenings = awakenings
-        ..tags = tags
-        ..note = note.trim().isEmpty ? null : note.trim();
+        ..tags = <String>{...existing.tags, ...tags}.toList()
+        ..note = note.trim().isEmpty ? existing.note : note.trim();
       _reportCache.remove(existing.id);
     } else {
       session = SleepSession(

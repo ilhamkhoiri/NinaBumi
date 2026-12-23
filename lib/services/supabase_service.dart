@@ -262,9 +262,26 @@ class SupabaseService {
         'tags': session.tags,
       });
 
-      if (session.syncedStages.isNotEmpty) {
+      // Simpan blok tahapan tidur ke sleep_stages baik dari Smartwatch maupun
+      // hasil aktigrafi Sensor HP (bukan Jurnal Manual murni) agar riwayat
+      // hipnogram tetap utuh saat akun dibuka di perangkat lain.
+      final stagesToStore = session.syncedStages.isNotEmpty
+          ? session.syncedStages
+          : (!session.isManualEntry && report.hasBiometricStages
+              ? report.segments
+                  .map((seg) => SyncedStageBlock(
+                        stage: seg.stage,
+                        startTime:
+                            report.start.add(Duration(minutes: seg.startMinute)),
+                        endTime:
+                            report.start.add(Duration(minutes: seg.endMinute)),
+                      ))
+                  .toList()
+              : const <SyncedStageBlock>[]);
+
+      if (stagesToStore.isNotEmpty) {
         await c.from('sleep_stages').delete().eq('session_id', session.id);
-        final rows = session.syncedStages
+        final rows = stagesToStore
             .map((st) => {
                   'session_id': session.id,
                   'user_id': user.id,
@@ -327,7 +344,10 @@ class SupabaseService {
           serviceRestarts: (j['service_restarts'] as int?) ?? 0,
           note: j['note'] as String?,
           tags: (j['tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
-          isManualEntry: stages.isEmpty,
+          isManualEntry: stages.isEmpty &&
+              ((j['source_device'] as String?) ?? '')
+                  .toLowerCase()
+                  .contains('manual'),
         );
       }).toList();
     } catch (e) {

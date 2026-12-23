@@ -15,6 +15,23 @@ class AnalyzerConfig {
   static const List<double> smoothingWeights = [1, 2, 4, 2, 1];
 }
 
+/// Klasifikasi asal sumber data tidur agar Sensor HP, Smartwatch, dan Jurnal
+/// memiliki peran jujur & saling melengkapi tanpa data biometrik rekayasa.
+enum SleepDataSourceType {
+  /// Fusi saling melengkapi: Biometrik Smartwatch + Telemetri/Smart Alarm Sensor HP.
+  hybrid,
+
+  /// Murni biometrik Smartwatch (Health Connect: REM, Deep, Light, Awake, HR).
+  smartwatch,
+
+  /// Murni aktigrafi akselerometer Sensor HP di kasur.
+  phoneSensor,
+
+  /// Murni catatan Jurnal Manual (hanya durasi, konsistensi & kualitas subjektif,
+  /// tanpa fabrikasi angka REM/Deep).
+  manualDiary,
+}
+
 class StageSegment {
   final SleepStage stage;
   final int startMinute;
@@ -68,6 +85,7 @@ class SleepReport {
   final int score;
   final int estimatedCycles;
   final SleepScorePillars pillars;
+  final SleepDataSourceType sourceType;
 
   const SleepReport({
     required this.start,
@@ -88,7 +106,11 @@ class SleepReport {
     required this.score,
     required this.estimatedCycles,
     required this.pillars,
+    this.sourceType = SleepDataSourceType.phoneSensor,
   });
+
+  bool get hasBiometricStages =>
+      sourceType != SleepDataSourceType.manualDiary;
 
   double get coverage =>
       timeInBedMinutes == 0 ? 0 : recordedMinutes / timeInBedMinutes * 100;
@@ -223,8 +245,23 @@ class SleepAnalyzer {
       profile?.bedtimeMinute ?? 0,
     );
 
-    // Mode Smartwatch (Health Connect / Supabase): gunakan blok tahapan tidur asli
+    // Mode Smartwatch / Fusi Hybrid (Health Connect + opsional Sensor HP):
+    // Gunakan blok tahapan tidur biometrik asli dari Smartwatch, sambil tetap
+    // menghitung cakupan rekaman latar belakang jika Sensor HP juga aktif!
     if (sessionMeta != null && sessionMeta.syncedStages.isNotEmpty && total > 0) {
+      int sensorRecorded = 0;
+      if (samples.isNotEmpty) {
+        final seen = List<bool>.filled(total, false);
+        for (final s in samples) {
+          final idx = _floorMinute(s.time).difference(startFloor).inMinutes;
+          if (idx >= 0 && idx < total) seen[idx] = true;
+        }
+        sensorRecorded = seen.where((e) => e).length;
+      }
+      final isHybrid = samples.isNotEmpty ||
+          sessionMeta.smartWakeTriggered ||
+          sessionMeta.sourceDevice.contains('+ Sensor HP');
+
       final stages = List<SleepStage>.filled(total, SleepStage.light);
       for (final block in sessionMeta.syncedStages) {
         final sIdx =
@@ -287,7 +324,7 @@ class SleepAnalyzer {
         end: end,
         stages: stages,
         timeInBedMinutes: total,
-        recordedMinutes: total,
+        recordedMinutes: sensorRecorded > 0 ? sensorRecorded : total,
         sleepOnsetMinute: onset,
         sleepLatencyMinutes: latency,
         totalSleepMinutes: tst,
@@ -299,37 +336,27 @@ class SleepAnalyzer {
         remMinutes: rem,
         efficiency: eff,
         score: pillars.weightedTotal,
-        estimatedCycles: math.max(1, tst ~/ 90),
+        estimatedCycles: tst == 0 ? 0 : math.max(1, (tst / 90).round()),
         pillars: pillars,
+        sourceType:
+            isHybrid ? SleepDataSourceType.hybrid : SleepDataSourceType.smartwatch,
       );
     }
 
-    // Mode Entri Jurnal Manual (tanpa sampel sensor latar belakang):
+    // Mode Entri Jurnal Manual Murni (tanpa sampel Sensor HP & tanpa Smartwatch):
+    // Jujur secara ilmiah: TIDAK mengarang angka REM & Deep buatan!
+    // Menghitung durasi tidur, konsistensi sirkadian, gangguan, dan Skor 4 Pilar.
     if (samples.isEmpty && (sessionMeta?.isManualEntry ?? false) && total > 0) {
       final manualAwake = (sessionMeta?.manualAwakenings ?? 0);
-      final latency = 12;
       final waso = manualAwake * 6;
-      final tst = math.max(0, total - latency - waso);
-      final deep = (tst * 0.22).round();
-      final rem = (tst * 0.23).round();
-      final light = math.max(0, tst - deep - rem);
+      final tst = math.max(0, total - waso);
       final awake = total - tst;
       final eff = total == 0 ? 0.0 : tst / total * 100;
 
-      // Bangun hipnogram sintetis untuk visualisasi siklus jurnal manual
+      // Tanpa sensor, garis waktu hanya menandai waktu tidur umum (light) & terbangun
       final stages = List<SleepStage>.filled(total, SleepStage.light);
-      for (var i = 0; i < math.min(latency, total); i++) {
+      for (var i = 0; i < math.min(awake, total); i++) {
         stages[i] = SleepStage.awake;
-      }
-      for (var i = latency; i < total; i++) {
-        final pos = (i - latency) % 90;
-        if (pos >= 18 && pos < 42) {
-          stages[i] = SleepStage.deep;
-        } else if (pos >= 68) {
-          stages[i] = SleepStage.rem;
-        } else {
-          stages[i] = SleepStage.light;
-        }
       }
 
       final pillars = computePillars(
@@ -346,20 +373,21 @@ class SleepAnalyzer {
         end: end,
         stages: stages,
         timeInBedMinutes: total,
-        recordedMinutes: total,
-        sleepOnsetMinute: total >= latency ? latency : null,
-        sleepLatencyMinutes: latency,
+        recordedMinutes: 0,
+        sleepOnsetMinute: tst > 0 ? 0 : null,
+        sleepLatencyMinutes: 0,
         totalSleepMinutes: tst,
         wasoMinutes: waso,
         awakenings: manualAwake,
         awakeMinutes: awake,
-        lightMinutes: light,
-        deepMinutes: deep,
-        remMinutes: rem,
+        lightMinutes: tst,
+        deepMinutes: 0,
+        remMinutes: 0,
         efficiency: eff,
         score: pillars.weightedTotal,
-        estimatedCycles: tst ~/ 90,
+        estimatedCycles: 0,
         pillars: pillars,
+        sourceType: SleepDataSourceType.manualDiary,
       );
     }
 

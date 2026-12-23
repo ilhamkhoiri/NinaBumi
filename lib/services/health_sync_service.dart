@@ -1,11 +1,12 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:health/health.dart';
 
 import '../models/sleep_models.dart';
 
-/// Ringkasan sesi tidur yang disinkronkan dari Smartwatch (Health Connect).
+/// Ringkasan sesi tidur murni yang disinkronkan dari Smartwatch (Health Connect).
 class SyncedSleepSummary {
   final String sourceDevice;
   final DateTime startTime;
@@ -17,6 +18,8 @@ class SyncedSleepSummary {
   final double efficiencyPercent;
   final int latencyMinutes;
   final int cyclesCount;
+  final int? avgHeartRateBpm;
+  final int? minHeartRateBpm;
   final List<SyncedStageBlock> stages;
 
   const SyncedSleepSummary({
@@ -30,16 +33,21 @@ class SyncedSleepSummary {
     required this.efficiencyPercent,
     required this.latencyMinutes,
     required this.cyclesCount,
+    this.avgHeartRateBpm,
+    this.minHeartRateBpm,
     required this.stages,
   });
 
-  /// Konversi ke [SleepSession] agar langsung kompatibel dengan UI & Laporan Ninabumi.
+  /// Konversi ke [SleepSession] murni Smartwatch.
   SleepSession toSleepSession() => SleepSession(
         id: 'hc_${startTime.millisecondsSinceEpoch}',
         start: startTime,
         end: endTime,
         sourceDevice: sourceDevice,
         syncedStages: stages,
+        avgHeartRateBpm: avgHeartRateBpm,
+        minHeartRateBpm: minHeartRateBpm,
+        isManualEntry: false,
         tags: ['Smartwatch: $sourceDevice'],
         note: 'Disinkronkan otomatis dari $sourceDevice via Health Connect',
       );
@@ -59,7 +67,8 @@ class HealthSyncResult {
 }
 
 /// Service penghubung Smartwatch general (Samsung Health, Zepp/Amazfit,
-/// Mi Fitness, Garmin, Fitbit, Google Fit) melalui Android Health Connect.
+/// Mi Fitness, Garmin, Fitbit, Google Fit, Huawei via Health Sync) melalui
+/// Android Health Connect.
 class HealthSyncService {
   HealthSyncService._();
   static final HealthSyncService instance = HealthSyncService._();
@@ -72,7 +81,9 @@ class HealthSyncService {
         HealthDataType.SLEEP_REM,
         HealthDataType.SLEEP_LIGHT,
         HealthDataType.SLEEP_AWAKE,
+        HealthDataType.SLEEP_ASLEEP,
         if (Platform.isAndroid) HealthDataType.SLEEP_SESSION,
+        HealthDataType.HEART_RATE,
       ];
 
   Future<void> _ensureConfigured() async {
@@ -82,7 +93,7 @@ class HealthSyncService {
     }
   }
 
-  /// Cek ketersediaan & minta izin baca data tidur ke Android Health Connect.
+  /// Cek ketersediaan & minta izin baca data tidur + detak jantung ke Health Connect.
   Future<({bool granted, String message})> requestPermissions() async {
     if (!Platform.isAndroid) {
       return (
@@ -99,7 +110,7 @@ class HealthSyncService {
         return (
           granted: false,
           message:
-              'Health Connect belum terpasang/aktif. Silakan instal atau aktifkan Health Connect di Play Store lalu coba lagi.',
+              'Health Connect belum terpasang atau belum aktif. Instal/aktifkan Google Health Connect dari Play Store, serta pastikan Kunci Layar (PIN/Pola) aktif untuk enkripsi perangkat.',
         );
       }
 
@@ -121,18 +132,28 @@ class HealthSyncService {
         granted: ok,
         message: ok
             ? 'Izin Health Connect berhasil diberikan.'
-            : 'Izin baca data tidur Health Connect ditolak oleh pengguna.',
+            : 'Izin Health Connect belum diberikan. Jika muncul pesan "Enkripsi perangkat", aktifkan Kunci Layar (PIN/Pola) di Pengaturan Keamanan HP Android Anda terlebih dahulu.',
       );
     } catch (e) {
       debugPrint('HealthSyncService permission error: $e');
+      final errText = e.toString().toLowerCase();
+      if (errText.contains('encrypt') || errText.contains('security')) {
+        return (
+          granted: false,
+          message:
+              'Health Connect mewajibkan enkripsi perangkat. Aktifkan Kunci Layar (PIN/Pola/Sandi) di Pengaturan Keamanan HP Android Anda (jangan gunakan emulator tanpa enkripsi seperti LDPlayer).',
+        );
+      }
       return (
         granted: false,
-        message: 'Gagal mengakses Health Connect: $e',
+        message:
+            'Gagal mengakses Health Connect ($e). Pastikan Kunci Layar (PIN/Pola) aktif di perangkat Android Anda.',
       );
     }
   }
 
-  /// Mengambil rekapan tidur (Deep, REM, Light, Awake) 48 jam terakhir dari smartwatch.
+  /// Mengambil 1 sesi rekapan tidur terbaru yang utuh dalam 72 jam terakhir
+  /// dari Smartwatch (REM, Deep, Light, Awake + Detak Jantung Tidur).
   Future<HealthSyncResult> fetchLatestSleepSession() async {
     final perm = await requestPermissions();
     if (!perm.granted) {
@@ -141,11 +162,11 @@ class HealthSyncService {
 
     try {
       final now = DateTime.now();
-      final start = now.subtract(const Duration(hours: 48));
+      final lookbackStart = now.subtract(const Duration(hours: 72));
 
       final rawPoints = await _health.getHealthDataFromTypes(
         types: _sleepTypes,
-        startTime: start,
+        startTime: lookbackStart,
         endTime: now,
       );
 
@@ -154,63 +175,130 @@ class HealthSyncService {
         return const HealthSyncResult(
           success: false,
           message:
-              'Belum ada data tidur 48 jam terakhir di Health Connect. Pastikan aplikasi smartwatch Anda (Samsung Health, Mi Fitness, Zepp, dll.) sudah terhubung ke Health Connect.',
+              'Belum ada data tidur 72 jam terakhir di Health Connect. Pastikan aplikasi pendamping smartwatch Anda (Samsung Health, Mi Fitness, Zepp, Fitbit, Garmin) sudah mengaktifkan sinkronisasi ke Health Connect.',
         );
       }
 
-      final stages = <SyncedStageBlock>[];
-      int deepMin = 0, remMin = 0, lightMin = 0, awakeMin = 0;
+      final granularStages = <SyncedStageBlock>[];
+      final fallbackAsleep = <SyncedStageBlock>[];
+      final hrPoints = <HealthDataPoint>[];
       String sourceName = 'Smartwatch (Health Connect)';
 
       for (final p in points) {
+        if (p.type == HealthDataType.HEART_RATE) {
+          hrPoints.add(p);
+          continue;
+        }
         SleepStage? stage;
+        var isFallback = false;
         switch (p.type) {
           case HealthDataType.SLEEP_DEEP:
             stage = SleepStage.deep;
-            deepMin += p.dateTo.difference(p.dateFrom).inMinutes;
           case HealthDataType.SLEEP_REM:
             stage = SleepStage.rem;
-            remMin += p.dateTo.difference(p.dateFrom).inMinutes;
           case HealthDataType.SLEEP_LIGHT:
             stage = SleepStage.light;
-            lightMin += p.dateTo.difference(p.dateFrom).inMinutes;
           case HealthDataType.SLEEP_AWAKE:
             stage = SleepStage.awake;
-            awakeMin += p.dateTo.difference(p.dateFrom).inMinutes;
+          case HealthDataType.SLEEP_ASLEEP:
+          case HealthDataType.SLEEP_SESSION:
+            stage = SleepStage.light;
+            isFallback = true;
           default:
             continue;
         }
-        if (p.sourceName.isNotEmpty) sourceName = p.sourceName;
-        stages.add(
-          SyncedStageBlock(
+        if (p.dateTo.isAfter(p.dateFrom)) {
+          if (p.sourceName.isNotEmpty) sourceName = p.sourceName;
+          final block = SyncedStageBlock(
             stage: stage,
-            startTime: p.dateFrom,
-            endTime: p.dateTo,
-          ),
-        );
+            startTime: p.dateFrom.toLocal(),
+            endTime: p.dateTo.toLocal(),
+          );
+          if (isFallback) {
+            fallbackAsleep.add(block);
+          } else {
+            granularStages.add(block);
+          }
+        }
       }
 
-      if (stages.isEmpty) {
+      final candidateBlocks =
+          granularStages.isNotEmpty ? granularStages : fallbackAsleep;
+      if (candidateBlocks.isEmpty) {
         return const HealthSyncResult(
           success: false,
           message:
-              'Data sesi ditemukan, namun smartwatch belum menyediakan rincian fase tidur (REM/Deep/Light).',
+              'Data sesi ditemukan, namun smartwatch belum menuliskan durasi tidur yang valid ke Health Connect.',
         );
       }
 
-      stages.sort((a, b) => a.startTime.compareTo(b.startTime));
-      final sessionStart = stages.first.startTime;
-      final sessionEnd = stages.last.endTime;
-      final totalAsleep = deepMin + remMin + lightMin;
-      final totalInBed = sessionEnd.difference(sessionStart).inMinutes;
+      // Urutkan & kelompokkan menjadi sesi tidur terpisah jika jeda > 3 jam,
+      // lalu ambil 1 sesi tidur TERBARU (mencegah penggabungan 2 malam berbeda!).
+      candidateBlocks.sort((a, b) => a.startTime.compareTo(b.startTime));
+      final clusters = <List<SyncedStageBlock>>[
+        [candidateBlocks.first]
+      ];
+      DateTime clusterMaxEnd = candidateBlocks.first.endTime;
 
-      final efficiency = totalInBed > 0
-          ? ((totalAsleep / totalInBed) * 100).clamp(0.0, 100.0)
-          : 0.0;
-      final latency = stages.first.stage == SleepStage.awake
-          ? stages.first.durationMinutes
+      for (var i = 1; i < candidateBlocks.length; i++) {
+        final b = candidateBlocks[i];
+        if (b.startTime.difference(clusterMaxEnd).inMinutes > 180) {
+          clusters.add([b]);
+          clusterMaxEnd = b.endTime;
+        } else {
+          clusters.last.add(b);
+          if (b.endTime.isAfter(clusterMaxEnd)) clusterMaxEnd = b.endTime;
+        }
+      }
+
+      final latestStages = clusters.last;
+      int deepMin = 0, remMin = 0, lightMin = 0, awakeMin = 0;
+      for (final s in latestStages) {
+        final mins = s.durationMinutes;
+        switch (s.stage) {
+          case SleepStage.deep:
+            deepMin += mins;
+          case SleepStage.rem:
+            remMin += mins;
+          case SleepStage.light:
+            lightMin += mins;
+          case SleepStage.awake:
+            awakeMin += mins;
+        }
+      }
+
+      final sessionStart = latestStages.first.startTime;
+      final sessionEnd = latestStages
+          .map((e) => e.endTime)
+          .reduce((a, b) => a.isAfter(b) ? a : b);
+      final totalAsleep = deepMin + remMin + lightMin;
+      final totalInBed = math.max(1, sessionEnd.difference(sessionStart).inMinutes);
+
+      // Hitung rata-rata & minimum Detak Jantung selama rentang sesi tidur tersebut
+      int? avgHr;
+      int? minHr;
+      final sessionHrValues = <double>[];
+      for (final hp in hrPoints) {
+        final t = hp.dateFrom.toLocal();
+        if (!t.isBefore(sessionStart) && !t.isAfter(sessionEnd)) {
+          final val = hp.value;
+          if (val is NumericHealthValue) {
+            final bpm = val.numericValue.toDouble();
+            if (bpm >= 30 && bpm <= 220) sessionHrValues.add(bpm);
+          }
+        }
+      }
+      if (sessionHrValues.isNotEmpty) {
+        final sum = sessionHrValues.reduce((a, b) => a + b);
+        avgHr = (sum / sessionHrValues.length).round();
+        minHr = sessionHrValues.reduce(math.min).round();
+      }
+
+      final efficiency = ((totalAsleep / totalInBed) * 100).clamp(0.0, 100.0);
+      final latency = latestStages.first.stage == SleepStage.awake
+          ? latestStages.first.durationMinutes
           : 0;
-      final cycles = (totalAsleep / 90).round().clamp(1, 8);
+      final cycles = totalAsleep == 0 ? 0 : (totalAsleep / 90).round().clamp(1, 8);
 
       final summary = SyncedSleepSummary(
         sourceDevice: sourceName,
@@ -223,12 +311,14 @@ class HealthSyncService {
         efficiencyPercent: double.parse(efficiency.toStringAsFixed(1)),
         latencyMinutes: latency,
         cyclesCount: cycles,
-        stages: stages,
+        avgHeartRateBpm: avgHr,
+        minHeartRateBpm: minHr,
+        stages: latestStages,
       );
 
       return HealthSyncResult(
         success: true,
-        message: 'Berhasil menyinkronkan data tidur dari $sourceName!',
+        message: 'Berhasil menyinkronkan data tidur murni dari $sourceName!',
         summary: summary,
       );
     } catch (e) {

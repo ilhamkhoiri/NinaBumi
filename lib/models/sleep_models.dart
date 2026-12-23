@@ -339,6 +339,10 @@ class SleepSession {
   /// Blok tahapan tidur asli dari Smartwatch / Health Connect (opsional).
   List<SyncedStageBlock> syncedStages;
 
+  /// Detak jantung tidur rata-rata & minimum (bpm) dari Smartwatch via Health Connect.
+  int? avgHeartRateBpm;
+  int? minHeartRateBpm;
+
   /// Apakah entri berasal dari input jurnal manual (tanpa sensor) atau demo.
   bool isManualEntry;
   bool isDemo;
@@ -360,6 +364,8 @@ class SleepSession {
     this.note,
     this.sourceDevice = 'Ninabumi Sensor',
     List<SyncedStageBlock>? syncedStages,
+    this.avgHeartRateBpm,
+    this.minHeartRateBpm,
     this.isManualEntry = false,
     this.isDemo = false,
   })  : tags = tags ?? [],
@@ -388,6 +394,8 @@ class SleepSession {
         'note': note,
         'sourceDevice': sourceDevice,
         'syncedStages': syncedStages.map((e) => e.toJson()).toList(),
+        'avgHeartRateBpm': avgHeartRateBpm,
+        'minHeartRateBpm': minHeartRateBpm,
         'isManualEntry': isManualEntry,
         'isDemo': isDemo,
       };
@@ -424,6 +432,8 @@ class SleepSession {
                     SyncedStageBlock.fromJson(Map<String, dynamic>.from(e)))
                 .toList() ??
             [],
+        avgHeartRateBpm: j['avgHeartRateBpm'] as int?,
+        minHeartRateBpm: j['minHeartRateBpm'] as int?,
         isManualEntry: (j['isManualEntry'] as bool?) ?? false,
         isDemo: (j['isDemo'] as bool?) ?? false,
       );

@@ -154,7 +154,7 @@ void main() {
       }
     });
 
-    test('TC-METRIC-08: Entri Jurnal Tidur Manual (tanpa sampel sensor) menghasilkan laporan & hipnogram proporsional', () {
+    test('TC-METRIC-08: Entri Jurnal Tidur Manual murni (tanpa sensor/smartwatch) menghitung Skor 4 Pilar tanpa mengarang angka REM & Deep buatan', () {
       final start = DateTime(2026, 12, 16, 23, 0);
       final end = DateTime(2026, 12, 17, 7, 0); // 480 menit
       final manualSession = SleepSession(
@@ -175,11 +175,13 @@ void main() {
         profile: const UserProfile(bedtimeHour: 23, bedtimeMinute: 0),
       );
 
+      expect(r.sourceType, SleepDataSourceType.manualDiary);
       expect(r.timeInBedMinutes, 480);
       expect(r.awakenings, 1);
-      expect(r.totalSleepMinutes, 480 - 12 - 6); // 462m
-      expect(r.deepMinutes, greaterThan(80));
-      expect(r.remMinutes, greaterThan(80));
+      expect(r.totalSleepMinutes, 480 - 6); // 474m
+      // Tidak mengarang REM & Deep palsu bila tidak ada Sensor HP / Smartwatch
+      expect(r.deepMinutes, 0);
+      expect(r.remMinutes, 0);
       expect(r.score, greaterThanOrEqualTo(85));
       expect(r.scoreLabel, contains('Excellent'));
     });
@@ -298,6 +300,64 @@ void main() {
       expect(r.totalSleepMinutes, 455);
       expect(r.efficiency, closeTo(455 / 480 * 100, 0.05));
       expect(r.score, greaterThanOrEqualTo(85));
+      expect(r.sourceType, SleepDataSourceType.smartwatch);
+    });
+
+    test(
+        'TC-METRIC-12: Mode Fusi Hybrid (Sensor HP + Smartwatch) mempertahankan cakupan rekaman Sensor HP sekaligus memakai tahapan REM/Deep Smartwatch',
+        () {
+      final start = DateTime(2026, 12, 16, 23, 0);
+      final end = DateTime(2026, 12, 17, 6, 0); // 420 menit
+      // Sensor HP merekam 400 dari 420 menit di latar belakang + memicu Smart Wake
+      final phoneSamples = List.generate(
+        400,
+        (i) => SleepSample(start.add(Duration(minutes: i)), 1.2),
+      );
+      final hybridSession = SleepSession(
+        id: 'hybrid_01',
+        start: start,
+        end: end,
+        sourceDevice: 'Mi Fitness + Sensor HP',
+        smartWakeTriggered: true,
+        avgHeartRateBpm: 58,
+        minHeartRateBpm: 51,
+        syncedStages: [
+          SyncedStageBlock(
+            stage: SleepStage.awake,
+            startTime: start,
+            endTime: start.add(const Duration(minutes: 10)),
+          ),
+          SyncedStageBlock(
+            stage: SleepStage.deep,
+            startTime: start.add(const Duration(minutes: 10)),
+            endTime: start.add(const Duration(minutes: 110)),
+          ),
+          SyncedStageBlock(
+            stage: SleepStage.rem,
+            startTime: start.add(const Duration(minutes: 110)),
+            endTime: start.add(const Duration(minutes: 200)),
+          ),
+          SyncedStageBlock(
+            stage: SleepStage.light,
+            startTime: start.add(const Duration(minutes: 200)),
+            endTime: end,
+          ),
+        ],
+      );
+
+      final r = SleepAnalyzer.analyze(
+        start: start,
+        end: end,
+        samples: phoneSamples,
+        sessionMeta: hybridSession,
+      );
+
+      expect(r.sourceType, SleepDataSourceType.hybrid);
+      expect(r.recordedMinutes, 400); // Cakupan latar belakang Sensor HP tetap utuh!
+      expect(r.deepMinutes, 100); // Fase Deep murni dari Smartwatch!
+      expect(r.remMinutes, 90); // Fase REM murni dari Smartwatch!
+      expect(r.lightMinutes, 220);
+      expect(r.awakeMinutes, 10);
     });
   });
 }

@@ -407,7 +407,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '${r.estimatedCycles} Siklus (~90m)',
+                    r.sourceType == SleepDataSourceType.manualDiary
+                        ? 'Jurnal Subjektif'
+                        : '${r.estimatedCycles} Siklus (~90m)',
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: NbColors.tertiary,
@@ -416,9 +418,144 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              // Badge asal sumber data murni (Hybrid / Smartwatch / Sensor HP / Jurnal Manual)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: NbColors.surfaceLow,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: NbColors.glassBorder),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      switch (r.sourceType) {
+                        SleepDataSourceType.hybrid => Icons.hub_outlined,
+                        SleepDataSourceType.smartwatch => Icons.watch_rounded,
+                        SleepDataSourceType.phoneSensor =>
+                          Icons.sensors_rounded,
+                        SleepDataSourceType.manualDiary =>
+                          Icons.edit_note_rounded,
+                      },
+                      size: 15,
+                      color: switch (r.sourceType) {
+                        SleepDataSourceType.hybrid => NbColors.tertiary,
+                        SleepDataSourceType.smartwatch => NbColors.tertiary,
+                        SleepDataSourceType.phoneSensor => NbColors.primary,
+                        SleepDataSourceType.manualDiary => NbColors.statusFair,
+                      },
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        switch (r.sourceType) {
+                          SleepDataSourceType.hybrid =>
+                            'Fusi Saling Melengkapi: Smartwatch + Sensor HP (${s.sourceDevice})',
+                          SleepDataSourceType.smartwatch =>
+                            'Biometrik Murni Smartwatch via Health Connect (${s.sourceDevice})',
+                          SleepDataSourceType.phoneSensor => s.isDemo
+                              ? 'Pratinjau Simulasi Aktigrafi (${s.sourceDevice})'
+                              : 'Murni Sensor Akselerometer HP (Aktigrafi Gerak Kasur)',
+                          SleepDataSourceType.manualDiary =>
+                            'Catatan Jurnal Manual (Tanpa Klaim REM/Deep Buatan)',
+                        },
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: NbColors.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 14),
-              Hypnogram(report: r),
-              const SizedBox(height: 14),
+              if (r.sourceType == SleepDataSourceType.manualDiary) ...[
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: NbColors.surfaceLow,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                        color: NbColors.statusFair.withValues(alpha: 0.35)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Data REM & Deep Tidak Direkayasa pada Jurnal Manual',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: NbColors.warmCream,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Ninabumi hanya menampilkan fase REM & Tidur Nyenyak murni dari rekaman Sensor Akselerometer HP atau Sinkronisasi Smartwatch (Health Connect). Ketuk tombol di bawah bila Anda memakai smartwatch semalam untuk menggabungkan datanya ke jurnal ini.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.42,
+                          color: NbColors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (!c.isGuest) ...[
+                        const SizedBox(height: 10),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: c.syncingSmartwatch
+                                ? null
+                                : () async {
+                                    final messenger =
+                                        ScaffoldMessenger.of(context);
+                                    final res = await c.syncSmartwatch();
+                                    if (!mounted) return;
+                                    messenger
+                                      ..hideCurrentSnackBar()
+                                      ..showSnackBar(
+                                          SnackBar(content: Text(res.message)));
+                                    if (res.success) setState(() {});
+                                  },
+                            icon: const Icon(Icons.watch_rounded,
+                                size: 16, color: NbColors.tertiary),
+                            label: const Text(
+                                'Lengkapi REM & Deep dari Smartwatch'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ] else ...[
+                Hypnogram(report: r),
+                if (r.sourceType == SleepDataSourceType.phoneSensor &&
+                    !s.isDemo &&
+                    r.timeInBedMinutes < 15) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: NbColors.surfaceLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: NbColors.primary.withValues(alpha: 0.35)),
+                    ),
+                    child: Text(
+                      'Rekaman uji singkat (${r.timeInBedMinutes} menit). Sensor gerak HP membutuhkan minimal ≥10 menit tidur tenang beruntun untuk mendeteksi fase Tidur Ringan/Nyenyak dan ≥70 menit untuk siklus REM penuh, atau sinkronkan Smartwatch Anda di Beranda.',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        height: 1.4,
+                        color: NbColors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+              ],
               GridView.count(
                 crossAxisCount: 2,
                 shrinkWrap: true,
@@ -429,24 +566,36 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                 children: [
                   MetricTile(
                     title: 'Nyenyak (Deep)',
-                    value: formatDuration(r.deepMinutes),
-                    subtitle: '${r.pctOfSleep(r.deepMinutes).toStringAsFixed(0)}% tidur',
+                    value: r.sourceType == SleepDataSourceType.manualDiary
+                        ? '—'
+                        : formatDuration(r.deepMinutes),
+                    subtitle: r.sourceType == SleepDataSourceType.manualDiary
+                        ? 'Butuh Sensor / Watch'
+                        : '${r.pctOfSleep(r.deepMinutes).toStringAsFixed(0)}% tidur',
                     icon: Icons.nights_stay_rounded,
                     color: const Color(0xFF5C6FC8),
                     valueKey: 'val_deep',
                   ),
                   MetricTile(
                     title: 'Fase REM',
-                    value: formatDuration(r.remMinutes),
-                    subtitle: '${r.pctOfSleep(r.remMinutes).toStringAsFixed(0)}% tidur',
+                    value: r.sourceType == SleepDataSourceType.manualDiary
+                        ? '—'
+                        : formatDuration(r.remMinutes),
+                    subtitle: r.sourceType == SleepDataSourceType.manualDiary
+                        ? 'Butuh Smartwatch / Sensor'
+                        : '${r.pctOfSleep(r.remMinutes).toStringAsFixed(0)}% tidur',
                     icon: Icons.auto_awesome_rounded,
                     color: NbColors.tertiary,
                     valueKey: 'val_rem',
                   ),
                   MetricTile(
-                    title: 'Tidur Ringan',
+                    title: r.sourceType == SleepDataSourceType.manualDiary
+                        ? 'Total Tertidur'
+                        : 'Tidur Ringan',
                     value: formatDuration(r.lightMinutes),
-                    subtitle: '${r.pctOfSleep(r.lightMinutes).toStringAsFixed(0)}% tidur',
+                    subtitle: r.sourceType == SleepDataSourceType.manualDiary
+                        ? 'Dari durasi jurnal'
+                        : '${r.pctOfSleep(r.lightMinutes).toStringAsFixed(0)}% tidur',
                     icon: Icons.cloud_outlined,
                     color: NbColors.primary,
                     valueKey: 'val_light',
@@ -454,7 +603,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   MetricTile(
                     title: 'Efisiensi & Latensi',
                     value: '${r.efficiency.toStringAsFixed(0)}%',
-                    subtitle: 'Terlelap ${r.sleepLatencyMinutes}m',
+                    subtitle: r.sourceType == SleepDataSourceType.manualDiary
+                        ? '${r.awakenings}x terbangun'
+                        : 'Terlelap ${r.sleepLatencyMinutes}m',
                     icon: Icons.speed_rounded,
                     color: NbColors.warmCream,
                     valueKey: 'val_efficiency',
@@ -476,11 +627,14 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   const Icon(Icons.shield_moon_outlined,
                       color: NbColors.primary, size: 19),
                   const SizedBox(width: 8),
-                  Text(
-                    'Telemetri Layanan Latar & Alarm Pintar',
-                    style: NbTheme.heading(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
+                  Expanded(
+                    child: Text(
+                      'Telemetri Sensor HP, Smartwatch & Alarm Pintar',
+                      overflow: TextOverflow.ellipsis,
+                      style: NbTheme.heading(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -490,9 +644,16 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                 'Sumber Data Tidur',
                 s.sourceDevice,
               ),
+              if (s.avgHeartRateBpm != null)
+                _telemetryRow(
+                  'Detak Jantung Tidur (Smartwatch)',
+                  'Rata-rata ${s.avgHeartRateBpm} bpm${s.minHeartRateBpm != null ? ' • Min ${s.minHeartRateBpm} bpm' : ''}',
+                ),
               _telemetryRow(
                 'Cakupan Rekaman Latar Belakang',
-                '${r.coverage.toStringAsFixed(0)}% (${r.recordedMinutes}/${r.timeInBedMinutes} mnt)',
+                r.sourceType == SleepDataSourceType.manualDiary
+                    ? 'Tidak direkam (Input Manual)'
+                    : '${r.coverage.toStringAsFixed(0)}% (${r.recordedMinutes}/${r.timeInBedMinutes} mnt)',
               ),
               _telemetryRow(
                 'Pemulihan Otomatis Service (Restart)',
@@ -502,7 +663,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                 'Pemicu Smart Wake (Fase Ringan)',
                 s.smartWakeTriggered
                     ? 'Ya • Dibangunkan pukul ${s.alarmFiredAt != null ? hhmm(s.alarmFiredAt!) : '-'}'
-                    : (s.isManualEntry ? 'Entri Jurnal Manual' : 'Standar / Manual'),
+                    : (s.isManualEntry
+                        ? 'Entri Jurnal Manual'
+                        : 'Standar / Manual'),
               ),
             ],
           ),
